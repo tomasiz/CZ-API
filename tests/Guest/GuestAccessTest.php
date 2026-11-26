@@ -167,7 +167,7 @@ final class GuestAccessTest extends AuthTestCase
         self::assertIsArray($data);
         self::assertSame(['firstName', 'property', 'checkIn', 'checkOut', 'nights', 'guests'], array_keys($data));
         self::assertSame('Jean', $data['firstName'], 'Le prénom est remis en capitales de nom propre.');
-        self::assertSame(['name' => 'Villa res-a'], $data['property'], 'Le nom du logement, pas son adresse.');
+        self::assertSame(['name' => 'Villa res-a', 'hasCover' => false], $data['property'], 'Le nom du logement, pas son adresse.');
         self::assertSame(5, $data['nights']);
         self::assertSame(2, $data['guests']);
         // Aucune donnée d'administration ne sort sur une page publique.

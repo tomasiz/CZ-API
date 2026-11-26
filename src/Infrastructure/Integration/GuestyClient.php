@@ -109,7 +109,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     public function listings(): array
     {
         $session = $this->session();
-        $rows = $this->fetchAll($session, '/v1/listings', ['fields' => '_id title nickname address active owners customFields']);
+        $rows = $this->fetchAll($session, '/v1/listings', ['fields' => '_id title nickname address active owners customFields pictures']);
         $fieldIds = $this->feeFieldIds($session, $rows);
 
         $listings = [];
@@ -136,10 +136,32 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
                 ownerGuestyId: $ownerId,
                 cleaningFee: self::customFieldAmount($row['customFields'] ?? null, $fieldIds['cleaning']),
                 linenFee: self::customFieldAmount($row['customFields'] ?? null, $fieldIds['linen']),
+                title: self::firstNonEmpty(self::string($row['title'] ?? null)) ?: null,
+                coverUrl: self::coverUrl($row['pictures'] ?? null),
             );
         }
 
         return $listings;
+    }
+
+    /**
+     * Première photo de l'annonce (l'ordre de `pictures` est celui de Guesty : la première est la photo principale),
+     * en pleine résolution (`original`), à défaut sa miniature. Seule une adresse https est retenue.
+     */
+    private static function coverUrl(mixed $pictures): ?string
+    {
+        $first = is_array($pictures) ? ($pictures[0] ?? null) : null;
+        if (!is_array($first)) {
+            return null;
+        }
+        foreach (['original', 'thumbnail'] as $key) {
+            $url = self::string($first[$key] ?? null);
+            if ($url !== '' && strlen($url) <= 1000 && str_starts_with($url, 'https://')) {
+                return $url;
+            }
+        }
+
+        return null;
     }
 
     public function reservations(\DateTimeImmutable $from, ?\DateTimeImmutable $before = null): array

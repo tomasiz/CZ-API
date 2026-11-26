@@ -18,5 +18,9 @@ final readonly class GuestyListing
         public float $cleaningFee,
         /** Coût du linge (€), champ personnalisé `cout_linge` ; 0 s'il n'est pas renseigné. */
         public float $linenFee,
+        /** Titre public de l'annonce (`title`), nul s'il est vide. Le nom interne est `$name` (`nickname`). */
+        public ?string $title = null,
+        /** Adresse https de la première photo de l'annonce (`pictures[0]`), nulle sans photo. */
+        public ?string $coverUrl = null,
     ) {}
 }

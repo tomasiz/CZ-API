@@ -28,11 +28,12 @@ final readonly class GuestStayService
 
         return new GuestStay(
             $this->firstName($reservation->guest),
-            $property->name ?? '',
+            $property?->guestName() ?? '',
             $reservation->checkIn,
             $reservation->checkOut,
             $reservation->nights,
             $reservation->guests,
+            $property?->coverSourceUrl !== null,
         );
     }
 

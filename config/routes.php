@@ -11,6 +11,7 @@ use Casamiza\Http\Controller\DashboardController;
 use Casamiza\Http\Controller\ExtraController;
 use Casamiza\Http\Controller\GuestBrandingController;
 use Casamiza\Http\Controller\GuestMeController;
+use Casamiza\Http\Controller\GuestPhotoController;
 use Casamiza\Http\Controller\GuestServicesController;
 use Casamiza\Http\Controller\GuestSessionController;
 use Casamiza\Http\Controller\GuestyCostController;
@@ -60,6 +61,7 @@ return static function (App $app): void {
             $guest->group('', function (RouteCollectorProxy $authenticated): void {
                 $authenticated->get('/me', [GuestMeController::class, 'show']);
                 $authenticated->get('/services', [GuestServicesController::class, 'index']);
+                $authenticated->get('/property-photo', [GuestPhotoController::class, 'show']);
             })->add(GuestAuthMiddleware::class);
         });
 

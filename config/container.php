@@ -31,6 +31,8 @@ use Casamiza\Domain\Invoice\InvoiceRepositoryInvoicedMonths;
 use Casamiza\Domain\Mail\MailerInterface;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
+use Casamiza\Domain\Property\CoverFetcherInterface;
+use Casamiza\Domain\Property\CoverStorageInterface;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
 use Casamiza\Domain\Reservation\StripeFeesGatewayInterface;
@@ -43,6 +45,7 @@ use Casamiza\Domain\Tenant\TenantRepositoryInterface;
 use Casamiza\Domain\User\UserRepositoryInterface;
 use Casamiza\Infrastructure\Integration\FrankfurterExchangeRates;
 use Casamiza\Infrastructure\Integration\GuestyClient;
+use Casamiza\Infrastructure\Integration\GuestyCoverFetcher;
 use Casamiza\Infrastructure\Integration\GuestyProvider;
 use Casamiza\Infrastructure\Integration\MailerSendProvider;
 use Casamiza\Infrastructure\Integration\StripeClient;
@@ -76,6 +79,7 @@ use Casamiza\Infrastructure\Persistence\PdoUserRepository;
 use Casamiza\Infrastructure\Persistence\PdoUserTokenRepository;
 use Casamiza\Infrastructure\Security\Encryptor;
 use Casamiza\Infrastructure\Storage\FileBeyondStorage;
+use Casamiza\Infrastructure\Storage\FileCoverStorage;
 use Casamiza\Infrastructure\Storage\FileGuestyCostStorage;
 use Casamiza\Infrastructure\Storage\FileInvoiceStorage;
 use Casamiza\Infrastructure\Storage\FileLogoStorage;
@@ -142,6 +146,8 @@ return [
     CompanySettingsRepositoryInterface::class => get(PdoCompanySettingsRepository::class),
     InvoiceFileStorageInterface::class => static fn(ContainerInterface $c): FileInvoiceStorage => new FileInvoiceStorage($c->get(Settings::class)->projectRoot . '/storage', $c->get(TenantContext::class)),
     LogoStorageInterface::class => static fn(ContainerInterface $c): FileLogoStorage => new FileLogoStorage($c->get(Settings::class)->projectRoot . '/storage'),
+    CoverStorageInterface::class => static fn(ContainerInterface $c): FileCoverStorage => new FileCoverStorage($c->get(Settings::class)->projectRoot . '/storage'),
+    CoverFetcherInterface::class => static fn(ContainerInterface $c): GuestyCoverFetcher => new GuestyCoverFetcher($c->get(ClientInterface::class)),
     DocumentRendererInterface::class => static fn(ContainerInterface $c): PdfDocumentRenderer => new PdfDocumentRenderer(
         new PdfFontDirectory($c->get(Settings::class)->projectRoot . '/resources/pdf/fonts', $c->get(Settings::class)->projectRoot . '/storage/cache'),
         $c->get(Settings::class)->projectRoot . '/resources/pdf/images/specimen.png',

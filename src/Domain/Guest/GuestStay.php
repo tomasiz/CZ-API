@@ -7,8 +7,8 @@ namespace Casamiza\Domain\Guest;
 use DateTimeImmutable;
 
 /**
- * Ce qu'un voyageur voit de son séjour : son prénom, le logement, les dates. Rien d'autre (ni montants, ni plateforme, ni
- * propriétaire, ni coordonnées) : toute donnée ajoutée ici sort sur une page publique.
+ * Ce qu'un voyageur voit de son séjour : son prénom, le logement (nom d'affichage, présence d'une photo), les dates. Rien
+ * d'autre (ni montants, ni plateforme, ni propriétaire, ni coordonnées) : toute donnée ajoutée ici sort sur une page publique.
  */
 final readonly class GuestStay
 {
@@ -19,5 +19,7 @@ final readonly class GuestStay
         public DateTimeImmutable $checkOut,
         public int $nights,
         public int $guests,
+        /** Le logement a une photo de couverture (à lire sur `GET /guest/property-photo`). */
+        public bool $hasCover = false,
     ) {}
 }

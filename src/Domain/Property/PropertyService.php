@@ -72,6 +72,31 @@ final readonly class PropertyService
         return ['row' => $this->row($property, $this->ownersById()), 'movedReservations' => $moved];
     }
 
+    /**
+     * Fixe le nom montré au voyageur dans la guest-app (`null` ou vide = revenir au titre de l'annonce Guesty). Saisi par un
+     * administrateur, il n'est jamais écrasé par la synchronisation.
+     *
+     * @return array{property: Property, ownerName: string|null, ownerActive: bool}
+     * @throws NotFoundException `property_not_found`
+     */
+    public function setDisplayName(string $id, ?string $displayName): array
+    {
+        $property = $this->properties->find($id) ?? throw new NotFoundException('property_not_found');
+        $updated = $property->withDisplayName($displayName);
+
+        if ($updated->displayName !== $property->displayName) {
+            $this->transaction->run(function () use ($property, $updated): void {
+                $this->properties->update($updated);
+                $this->audit->record(AuditAction::PropertyDisplayNameChanged, 'property', $property->id, $property->name, [
+                    'from' => $property->displayName,
+                    'to' => $updated->displayName,
+                ]);
+            });
+        }
+
+        return $this->row($updated, $this->ownersById());
+    }
+
     /** @return array<string, Owner> */
     private function ownersById(): array
     {

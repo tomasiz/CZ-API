@@ -8,6 +8,7 @@ use Casamiza\Domain\Property\Property;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use UnexpectedValueException;
 
+/** Logements du tenant courant. */
 final class PdoPropertyRepository extends BaseRepository implements PropertyRepositoryInterface
 {
     protected function table(): string
@@ -48,6 +49,11 @@ final class PdoPropertyRepository extends BaseRepository implements PropertyRepo
             'cleaning_fee' => $property->cleaningFee,
             'linen_fee' => $property->linenFee,
             'archived_at' => $property->archivedAt === null ? null : DbDate::toDb($property->archivedAt),
+            'guesty_title' => $property->guestyTitle,
+            'display_name' => $property->displayName,
+            'cover_source_url' => $property->coverSourceUrl,
+            'cover_path' => $property->coverPath,
+            'cover_copied_from' => $property->coverCopiedFrom,
         ];
     }
 
@@ -69,6 +75,16 @@ final class PdoPropertyRepository extends BaseRepository implements PropertyRepo
             linenFee: (float) $row['linen_fee'],
             archivedAt: DbDate::fromDbOrNull($row['archived_at']),
             ownerManual: (bool) $row['owner_manual'],
+            guestyTitle: self::nullableString($row['guesty_title'] ?? null),
+            displayName: self::nullableString($row['display_name'] ?? null),
+            coverSourceUrl: self::nullableString($row['cover_source_url'] ?? null),
+            coverPath: self::nullableString($row['cover_path'] ?? null),
+            coverCopiedFrom: self::nullableString($row['cover_copied_from'] ?? null),
         );
+    }
+
+    private static function nullableString(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
     }
 }

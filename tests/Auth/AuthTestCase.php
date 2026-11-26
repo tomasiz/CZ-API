@@ -26,6 +26,8 @@ use Casamiza\Domain\Invoice\InvoiceFileStorageInterface;
 use Casamiza\Domain\Invoice\InvoiceRepositoryInterface;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
+use Casamiza\Domain\Property\CoverFetcherInterface;
+use Casamiza\Domain\Property\CoverStorageInterface;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
 use Casamiza\Domain\Service\ServiceRepositoryInterface;
@@ -45,6 +47,7 @@ use Casamiza\Shared\AfterResponse;
 use Casamiza\Shared\TenantContext;
 use Casamiza\Shared\Transaction;
 use Casamiza\Tests\AppTestCase;
+use Casamiza\Tests\Support\FakeCoverFetcher;
 use Casamiza\Tests\Support\FakeDocumentRenderer;
 use Casamiza\Tests\Support\FakeExchangeRates;
 use Casamiza\Tests\Support\FixedClock;
@@ -55,6 +58,7 @@ use Casamiza\Tests\Support\InMemoryBeyondFees;
 use Casamiza\Tests\Support\InMemoryBeyondFiles;
 use Casamiza\Tests\Support\InMemoryBeyondStatements;
 use Casamiza\Tests\Support\InMemoryCompanySettings;
+use Casamiza\Tests\Support\InMemoryCoverStorage;
 use Casamiza\Tests\Support\InMemoryDashboard;
 use Casamiza\Tests\Support\InMemoryExtras;
 use Casamiza\Tests\Support\InMemoryGuestAccessTokens;
@@ -122,6 +126,8 @@ abstract class AuthTestCase extends AppTestCase
     protected FakeExchangeRates $exchangeRates;
     protected InMemoryCompanySettings $company;
     protected InMemoryLogoStorage $logos;
+    protected InMemoryCoverStorage $covers;
+    protected FakeCoverFetcher $coverFetcher;
     protected InMemoryGuestAccessTokens $guestTokens;
     protected InMemoryServices $services;
     protected FakeDocumentRenderer $renderer;
@@ -178,6 +184,8 @@ abstract class AuthTestCase extends AppTestCase
         $this->invoiced = new InvoicedMonths($this->invoices, $context);
         $this->company = new InMemoryCompanySettings($context);
         $this->logos = new InMemoryLogoStorage();
+        $this->covers = new InMemoryCoverStorage();
+        $this->coverFetcher = new FakeCoverFetcher();
         $this->guestTokens = new InMemoryGuestAccessTokens();
         $this->services = new InMemoryServices($context);
         $this->renderer = new FakeDocumentRenderer();
@@ -231,6 +239,8 @@ abstract class AuthTestCase extends AppTestCase
             InvoicedMonthsInterface::class => $this->invoiced,
             CompanySettingsRepositoryInterface::class => $this->company,
             LogoStorageInterface::class => $this->logos,
+            CoverStorageInterface::class => $this->covers,
+            CoverFetcherInterface::class => $this->coverFetcher,
             GuestAccessTokenRepositoryInterface::class => $this->guestTokens,
             ServiceRepositoryInterface::class => $this->services,
             DocumentRendererInterface::class => $this->renderer,

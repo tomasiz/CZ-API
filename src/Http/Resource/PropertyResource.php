@@ -23,6 +23,11 @@ final class PropertyResource
             'ownerManual' => $property->ownerManual,
             'name' => $property->name,
             'address' => $property->address,
+            // Nom montré au voyageur : `displayName` (saisi dans Casamiza, jamais écrasé), à défaut `guestyTitle`, à défaut `name`.
+            'guestyTitle' => $property->guestyTitle,
+            'displayName' => $property->displayName,
+            'guestName' => $property->guestName(),
+            'hasCover' => $property->coverSourceUrl !== null,
             'cleaningFee' => $property->cleaningFee,
             'linenFee' => $property->linenFee,
             // Les coûts sont saisis TTC dans Guesty ; ces taux (réglages de l'entreprise) servent à afficher leur HT.

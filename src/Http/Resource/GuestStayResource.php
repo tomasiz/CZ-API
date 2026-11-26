@@ -14,7 +14,7 @@ final class GuestStayResource
     {
         return [
             'firstName' => $s->firstName,
-            'property' => ['name' => $s->propertyName],
+            'property' => ['name' => $s->propertyName, 'hasCover' => $s->hasCover],
             'checkIn' => $s->checkIn->format('c'),
             'checkOut' => $s->checkOut->format('c'),
             'nights' => $s->nights,
