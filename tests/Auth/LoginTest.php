@@ -70,7 +70,7 @@ final class LoginTest extends AuthTestCase
 
     public function testUsersOfSuspendedTenantsCannotLogIn(): void
     {
-        $this->tenants->tenants['tenant-a'] = new \Casamiza\Domain\Tenant\Tenant('tenant-a', 'A', \Casamiza\Domain\Tenant\TenantStatus::Suspended);
+        $this->tenants->tenants['tenant-a'] = new \Casamiza\Domain\Tenant\Tenant('tenant-a', 'A', 'alpha', \Casamiza\Domain\Tenant\TenantStatus::Suspended);
 
         self::assertSame(401, $this->login()->getStatusCode());
     }

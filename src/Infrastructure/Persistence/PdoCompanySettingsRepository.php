@@ -58,6 +58,8 @@ final class PdoCompanySettingsRepository extends BaseRepository implements Compa
             'vat_rate_concierge' => $s->vatRates->concierge,
             'vat_rate_linen' => $s->vatRates->linen,
             'vat_rate_cleaning' => $s->vatRates->cleaning,
+            'guest_primary_color' => $s->guestPrimaryColor,
+            'guest_primary_color_dark' => $s->guestPrimaryColorDark,
         ];
     }
 
@@ -83,6 +85,8 @@ final class PdoCompanySettingsRepository extends BaseRepository implements Compa
             emailInvoiceTemplate: (string) ($row['email_invoice_template'] ?? ''),
             logoPath: $row['logo_path'] === null || $row['logo_path'] === '' ? null : (string) $row['logo_path'],
             vatRates: new VatRates((float) $row['vat_rate_concierge'], (float) $row['vat_rate_linen'], (float) $row['vat_rate_cleaning']),
+            guestPrimaryColor: (string) ($row['guest_primary_color'] ?? ''),
+            guestPrimaryColorDark: (string) ($row['guest_primary_color_dark'] ?? ''),
         );
     }
 }

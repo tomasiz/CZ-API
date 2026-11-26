@@ -88,6 +88,8 @@ final readonly class CompanyController
             'vatRateConcierge',
             'vatRateLinen',
             'vatRateCleaning',
+            'guestPrimaryColor',
+            'guestPrimaryColorDark',
         );
 
         $siret = $this->normalized($input, 'siret', 20, static fn(string $v): string => (string) preg_replace('/\s+/', '', $v), '/^\d{14}$/');
@@ -97,6 +99,11 @@ final readonly class CompanyController
         $phone = $this->normalized($input, 'legalPhone', 30, static fn(string $v): string => trim($v), '/^\+?[\d .\-]{9,20}$/');
         $legalEmail = $this->normalized($input, 'legalEmail', 190, static fn(string $v): string => $v, null, true);
         $contactEmail = $this->normalized($input, 'contactEmail', 190, static fn(string $v): string => $v, null, true);
+
+        // Couleurs de la guest-app : `#rrggbb` (minuscules), vide = couleur de Casamiza.
+        $hex = static fn(string $v): string => strtolower(trim($v));
+        $guestColor = $this->normalized($input, 'guestPrimaryColor', 7, $hex, '/^#[0-9a-f]{6}$/');
+        $guestColorDark = $this->normalized($input, 'guestPrimaryColorDark', 7, $hex, '/^#[0-9a-f]{6}$/');
 
         $setCommission = $input->has('defaultCommission');
         $commission = $setCommission ? $input->optionalNumber('defaultCommission', 0, 100) : null;
@@ -122,6 +129,8 @@ final readonly class CompanyController
             vatRateConcierge: $input->optionalNumber('vatRateConcierge', 0, 100),
             vatRateLinen: $input->optionalNumber('vatRateLinen', 0, 100),
             vatRateCleaning: $input->optionalNumber('vatRateCleaning', 0, 100),
+            guestPrimaryColor: $guestColor,
+            guestPrimaryColorDark: $guestColorDark,
         );
         $input->assertValid();
 

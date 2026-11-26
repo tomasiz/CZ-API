@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Casamiza\Infrastructure\Security;
 
 use Casamiza\Domain\Auth\AccessClaims;
+use Casamiza\Domain\Guest\GuestClaims;
 use Casamiza\Domain\User\Role;
 use Casamiza\Domain\User\User;
 use Casamiza\Shared\Exception\UnauthorizedException;
@@ -20,9 +21,15 @@ use Psr\Clock\ClockInterface;
 use Ramsey\Uuid\Uuid;
 use Throwable;
 
-/** Émet et vérifie les access tokens (JWT HS256 de courte durée). */
+/**
+ * Émet et vérifie les access tokens (JWT HS256 de courte durée), de deux familles qui ne s'ouvrent pas l'une l'autre :
+ * l'administration (audience `casamiza-admin`) et la guest-app (audience `casamiza-guest`).
+ */
 final readonly class JwtService
 {
+    /** Audience des jetons de la guest-app : un jeton de voyageur n'ouvre aucune route d'administration, et inversement. */
+    public const GUEST_AUDIENCE = 'casamiza-guest';
+
     private Configuration $config;
 
     public function __construct(private Settings $settings, private ClockInterface $clock)
@@ -53,10 +60,65 @@ final readonly class JwtService
         return new IssuedAccessToken($token->toString(), $auth->accessTtlMinutes * 60);
     }
 
+    /** Jeton d'accès d'un voyageur : le tenant (`tid`) et sa réservation (`sub`), rien d'autre. */
+    public function issueGuest(string $tenantId, string $reservationId): IssuedAccessToken
+    {
+        if ($reservationId === '') {
+            throw new \InvalidArgumentException('Un jeton de voyageur désigne une réservation.');
+        }
+        $minutes = $this->settings->guest->accessTtlMinutes;
+        $now = $this->clock->now();
+
+        $token = $this->config->builder()
+            ->issuedBy($this->settings->auth->issuer)
+            ->permittedFor(self::GUEST_AUDIENCE)
+            ->identifiedBy(Uuid::uuid7()->toString())
+            ->issuedAt($now)
+            ->expiresAt($now->modify("+{$minutes} minutes"))
+            ->relatedTo($reservationId)
+            ->withClaim('tid', $tenantId)
+            ->getToken($this->config->signer(), $this->config->signingKey());
+
+        return new IssuedAccessToken($token->toString(), $minutes * 60);
+    }
+
     /**
      * @throws UnauthorizedException `invalid_token` (illisible, mal signé, mauvais émetteur…) ou `token_expired`
      */
     public function parse(string $jwt): AccessClaims
+    {
+        $claims = $this->verified($jwt, $this->settings->auth->audience)->claims();
+        $userId = $claims->get('sub');
+        $tenantId = $claims->get('tid');
+        $role = Role::tryFrom((string) $claims->get('role'));
+
+        if (!is_string($userId) || !is_string($tenantId) || $role === null) {
+            throw new UnauthorizedException('invalid_token');
+        }
+
+        return new AccessClaims($userId, $tenantId, $role);
+    }
+
+    /** @throws UnauthorizedException `invalid_token` ou `token_expired` */
+    public function parseGuest(string $jwt): GuestClaims
+    {
+        $claims = $this->verified($jwt, self::GUEST_AUDIENCE)->claims();
+        $reservationId = $claims->get('sub');
+        $tenantId = $claims->get('tid');
+
+        if (!is_string($reservationId) || $reservationId === '' || !is_string($tenantId) || $tenantId === '') {
+            throw new UnauthorizedException('invalid_token');
+        }
+
+        return new GuestClaims($tenantId, $reservationId);
+    }
+
+    /**
+     * Signature, émetteur, audience et expiration d'un jeton.
+     *
+     * @param non-empty-string $audience
+     */
+    private function verified(string $jwt, string $audience): UnencryptedToken
     {
         if ($jwt === '') {
             throw new UnauthorizedException('invalid_token');
@@ -73,26 +135,16 @@ final readonly class JwtService
                 $token,
                 new SignedWith($this->config->signer(), $this->config->verificationKey()),
                 new IssuedBy($this->settings->auth->issuer),
-                new PermittedFor($this->settings->auth->audience),
+                new PermittedFor($audience),
             );
         if (!$valid) {
             throw new UnauthorizedException('invalid_token');
         }
 
-        $now = $this->clock->now();
-        if ($token->isExpired($now)) {
+        if ($token->isExpired($this->clock->now())) {
             throw new UnauthorizedException('token_expired');
         }
 
-        $claims = $token->claims();
-        $userId = $claims->get('sub');
-        $tenantId = $claims->get('tid');
-        $role = Role::tryFrom((string) $claims->get('role'));
-
-        if (!is_string($userId) || !is_string($tenantId) || $role === null) {
-            throw new UnauthorizedException('invalid_token');
-        }
-
-        return new AccessClaims($userId, $tenantId, $role);
+        return $token;
     }
 }

@@ -104,6 +104,11 @@ final class InMemoryReservations implements ReservationRepositoryInterface
         return $this->sorted(static fn(Reservation $r): bool => $r->checkOut >= $from && ($before === null || $r->checkOut < $before));
     }
 
+    public function find(string $id): ?Reservation
+    {
+        return $this->rows[$this->context->id() . '|' . $id] ?? null;
+    }
+
     public function findByGuestyId(string $guestyId): ?Reservation
     {
         return $this->byGuestyId($this->context->id(), $guestyId);

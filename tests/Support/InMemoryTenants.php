@@ -22,9 +22,32 @@ final class InMemoryTenants implements TenantRepositoryInterface
         return $this->tenants[$id] ?? null;
     }
 
+    public function findBySlug(string $slug): ?Tenant
+    {
+        foreach ($this->tenants as $tenant) {
+            if ($tenant->slug === $slug) {
+                return $tenant;
+            }
+        }
+
+        return null;
+    }
+
     public function add(Tenant $tenant): void
     {
         $this->tenants[$tenant->id] = $tenant;
+    }
+
+    public function changeSlug(string $id, string $slug): bool
+    {
+        $tenant = $this->tenants[$id] ?? null;
+        $owner = $this->findBySlug($slug);
+        if ($tenant === null || ($owner !== null && $owner->id !== $id)) {
+            return false;
+        }
+        $this->tenants[$id] = new Tenant($tenant->id, $tenant->name, $slug, $tenant->status);
+
+        return true;
     }
 
     public function isActive(string $id): bool

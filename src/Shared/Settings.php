@@ -22,6 +22,7 @@ final readonly class Settings
         public string $logPath,
         public string $logLevel,
         public string $projectRoot,
+        public GuestSettings $guest = new GuestSettings(),
     ) {}
 
     /** @param array<string, mixed> $env */
@@ -85,6 +86,11 @@ final readonly class Settings
             logPath: $get('LOG_PATH', $projectRoot . '/storage/logs/app.log'),
             logLevel: $get('LOG_LEVEL', $appEnv === 'prod' ? 'info' : 'debug'),
             projectRoot: $projectRoot,
+            guest: new GuestSettings(
+                urlTemplate: rtrim($get('GUEST_URL_TEMPLATE', 'https://{slug}.casamiza.app'), '/'),
+                linkGraceDays: (int) $get('GUEST_LINK_GRACE_DAYS', '14'),
+                accessTtlMinutes: self::positiveInt($get('GUEST_ACCESS_TTL_MINUTES', '15'), 'GUEST_ACCESS_TTL_MINUTES'),
+            ),
         );
     }
 

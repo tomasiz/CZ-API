@@ -32,6 +32,10 @@ final readonly class CompanySettings
         public ?string $logoPath,
         /** TVA proposée à la saisie d'une prestation supplémentaire, par type. */
         public VatRates $vatRates = new VatRates(),
+        /** Couleur principale de la guest-app, thème clair (`#rrggbb` ; vide = couleur de Casamiza). */
+        public string $guestPrimaryColor = '',
+        /** Couleur principale de la guest-app en thème sombre (vide = déduite de la couleur du thème clair par le front). */
+        public string $guestPrimaryColorDark = '',
     ) {}
 
     /** Réglages d'un tenant qui n'a encore rien saisi. */
@@ -66,6 +70,8 @@ final readonly class CompanySettings
                 $patch->vatRateLinen ?? $this->vatRates->linen,
                 $patch->vatRateCleaning ?? $this->vatRates->cleaning,
             ),
+            $patch->guestPrimaryColor ?? $this->guestPrimaryColor,
+            $patch->guestPrimaryColorDark ?? $this->guestPrimaryColorDark,
         );
     }
 
@@ -90,6 +96,8 @@ final readonly class CompanySettings
             $this->emailInvoiceTemplate,
             $logoPath,
             $this->vatRates,
+            $this->guestPrimaryColor,
+            $this->guestPrimaryColorDark,
         );
     }
 

@@ -19,6 +19,7 @@ use Casamiza\Domain\Cost\GuestyCostFileStorageInterface;
 use Casamiza\Domain\Cost\GuestyCostRepositoryInterface;
 use Casamiza\Domain\Dashboard\DashboardRepositoryInterface;
 use Casamiza\Domain\Extra\ExtraRepositoryInterface;
+use Casamiza\Domain\Guest\GuestAccessTokenRepositoryInterface;
 use Casamiza\Domain\Integration\IntegrationRepositoryInterface;
 use Casamiza\Domain\Invoice\Document\DocumentRendererInterface;
 use Casamiza\Domain\Invoice\InvoiceFileStorageInterface;
@@ -55,6 +56,7 @@ use Casamiza\Tests\Support\InMemoryBeyondStatements;
 use Casamiza\Tests\Support\InMemoryCompanySettings;
 use Casamiza\Tests\Support\InMemoryDashboard;
 use Casamiza\Tests\Support\InMemoryExtras;
+use Casamiza\Tests\Support\InMemoryGuestAccessTokens;
 use Casamiza\Tests\Support\InMemoryGuestyCostFiles;
 use Casamiza\Tests\Support\InMemoryGuestyCosts;
 use Casamiza\Tests\Support\InMemoryIntegrations;
@@ -118,6 +120,7 @@ abstract class AuthTestCase extends AppTestCase
     protected FakeExchangeRates $exchangeRates;
     protected InMemoryCompanySettings $company;
     protected InMemoryLogoStorage $logos;
+    protected InMemoryGuestAccessTokens $guestTokens;
     protected FakeDocumentRenderer $renderer;
     protected TenantContext $context;
 
@@ -172,6 +175,7 @@ abstract class AuthTestCase extends AppTestCase
         $this->invoiced = new InvoicedMonths($this->invoices, $context);
         $this->company = new InMemoryCompanySettings($context);
         $this->logos = new InMemoryLogoStorage();
+        $this->guestTokens = new InMemoryGuestAccessTokens();
         $this->renderer = new FakeDocumentRenderer();
         $this->thirdParty = new MockHandler();
         $calls = new \ArrayObject();
@@ -179,8 +183,8 @@ abstract class AuthTestCase extends AppTestCase
         $stack = HandlerStack::create($this->thirdParty);
         $stack->push(Middleware::history($calls));
 
-        $this->tenants->add(new Tenant('tenant-a', 'Conciergerie A'));
-        $this->tenants->add(new Tenant('tenant-b', 'Conciergerie B'));
+        $this->tenants->add(new Tenant('tenant-a', 'Conciergerie A', 'alpha'));
+        $this->tenants->add(new Tenant('tenant-b', 'Conciergerie B', 'beta'));
         $hasher = new PasswordHasher(['memory_cost' => 1024, 'time_cost' => 1, 'threads' => 1]);
         $hash = $hasher->hash(self::PASSWORD);
         $this->users->add(new User('user-admin', 'tenant-a', 'Alice', 'Admin', 'alice@a.test', $hash, Role::Admin));
@@ -223,6 +227,7 @@ abstract class AuthTestCase extends AppTestCase
             InvoicedMonthsInterface::class => $this->invoiced,
             CompanySettingsRepositoryInterface::class => $this->company,
             LogoStorageInterface::class => $this->logos,
+            GuestAccessTokenRepositoryInterface::class => $this->guestTokens,
             DocumentRendererInterface::class => $this->renderer,
             ClientInterface::class => new Client(['handler' => $stack]),
             Transaction::class => new ImmediateTransaction(),

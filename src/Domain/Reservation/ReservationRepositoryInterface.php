@@ -31,6 +31,8 @@ interface ReservationRepositoryInterface
      */
     public function search(ReservationQuery $query): ReservationPage;
 
+    public function find(string $id): ?Reservation;
+
     public function findByGuestyId(string $guestyId): ?Reservation;
 
     /** Insère la réservation et ses signalements. */

@@ -31,5 +31,7 @@ final readonly class CompanySettingsPatch
         public ?float $vatRateConcierge = null,
         public ?float $vatRateLinen = null,
         public ?float $vatRateCleaning = null,
+        public ?string $guestPrimaryColor = null,
+        public ?string $guestPrimaryColorDark = null,
     ) {}
 }

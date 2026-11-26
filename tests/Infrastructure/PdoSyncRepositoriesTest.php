@@ -110,7 +110,7 @@ final class PdoSyncRepositoriesTest extends AppTestCase
 
     public function testCompanySettingsAreCreatedThenReplacedPerTenant(): void
     {
-        $this->database->pdo()->exec("CREATE TABLE company_settings (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL UNIQUE, legal_name TEXT NOT NULL DEFAULT '', legal_form TEXT NOT NULL DEFAULT '', capital TEXT NOT NULL DEFAULT '', legal_address TEXT NOT NULL DEFAULT '', legal_email TEXT NOT NULL DEFAULT '', legal_phone TEXT NOT NULL DEFAULT '', siret TEXT NOT NULL DEFAULT '', vat_number TEXT NOT NULL DEFAULT '', iban TEXT NOT NULL DEFAULT '', signatory_first_name TEXT NOT NULL DEFAULT '', signatory_last_name TEXT NOT NULL DEFAULT '', default_commission NUMERIC NULL, contact_name TEXT NOT NULL DEFAULT '', contact_email TEXT NOT NULL DEFAULT '', email_recap_template TEXT NULL, email_invoice_template TEXT NULL, logo_path TEXT NULL, vat_rate_concierge NUMERIC NOT NULL DEFAULT 20, vat_rate_linen NUMERIC NOT NULL DEFAULT 20, vat_rate_cleaning NUMERIC NOT NULL DEFAULT 20, software_cost NUMERIC NOT NULL DEFAULT 0)");
+        $this->database->pdo()->exec("CREATE TABLE company_settings (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL UNIQUE, legal_name TEXT NOT NULL DEFAULT '', legal_form TEXT NOT NULL DEFAULT '', capital TEXT NOT NULL DEFAULT '', legal_address TEXT NOT NULL DEFAULT '', legal_email TEXT NOT NULL DEFAULT '', legal_phone TEXT NOT NULL DEFAULT '', siret TEXT NOT NULL DEFAULT '', vat_number TEXT NOT NULL DEFAULT '', iban TEXT NOT NULL DEFAULT '', signatory_first_name TEXT NOT NULL DEFAULT '', signatory_last_name TEXT NOT NULL DEFAULT '', default_commission NUMERIC NULL, contact_name TEXT NOT NULL DEFAULT '', contact_email TEXT NOT NULL DEFAULT '', email_recap_template TEXT NULL, email_invoice_template TEXT NULL, logo_path TEXT NULL, vat_rate_concierge NUMERIC NOT NULL DEFAULT 20, vat_rate_linen NUMERIC NOT NULL DEFAULT 20, vat_rate_cleaning NUMERIC NOT NULL DEFAULT 20, software_cost NUMERIC NOT NULL DEFAULT 0, guest_primary_color TEXT NOT NULL DEFAULT '', guest_primary_color_dark TEXT NOT NULL DEFAULT '')");
         $a = new PdoCompanySettingsRepository($this->database, $this->context('tenant-a'));
         $b = new PdoCompanySettingsRepository($this->database, $this->context('tenant-b'));
 
@@ -135,6 +135,12 @@ final class PdoSyncRepositoriesTest extends AppTestCase
         $rows = $this->database->pdo()->query('SELECT id FROM company_settings');
         self::assertNotFalse($rows);
         self::assertCount(1, $rows->fetchAll());
+
+        $a->save($settings->patched(new CompanySettingsPatch(guestPrimaryColor: '#0f766e', guestPrimaryColorDark: '#5eead4')));
+        $colored = $a->find();
+        self::assertNotNull($colored);
+        self::assertSame('#0f766e', $colored->guestPrimaryColor);
+        self::assertSame('#5eead4', $colored->guestPrimaryColorDark);
 
         $b->save(CompanySettings::blank()->withLogoPath('logos/tenant-b-1.png'));
         self::assertTrue($b->find()?->hasLogo());

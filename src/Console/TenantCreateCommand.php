@@ -26,6 +26,7 @@ final class TenantCreateCommand extends Command
     {
         $this
             ->addOption('name', null, InputOption::VALUE_REQUIRED, 'Nom du tenant (la conciergerie)')
+            ->addOption('slug', null, InputOption::VALUE_REQUIRED, "Adresse de la guest-app : <slug>.casamiza.app (défaut : dérivé du nom)")
             ->addOption('first-name', null, InputOption::VALUE_REQUIRED, "Prénom de l'administrateur")
             ->addOption('last-name', null, InputOption::VALUE_REQUIRED, "Nom de l'administrateur")
             ->addOption('email', null, InputOption::VALUE_REQUIRED, "E-mail de l'administrateur");
@@ -36,6 +37,8 @@ final class TenantCreateCommand extends Command
         $io = new SymfonyStyle($input, $output);
 
         $name = $this->ask($io, $input, 'name', 'Nom du tenant');
+        $slugOption = $input->getOption('slug');
+        $slug = is_string($slugOption) ? $slugOption : '';
         $firstName = $this->ask($io, $input, 'first-name', "Prénom de l'administrateur");
         $lastName = $this->ask($io, $input, 'last-name', "Nom de l'administrateur");
         $email = $this->ask($io, $input, 'email', "E-mail de l'administrateur");
@@ -45,7 +48,7 @@ final class TenantCreateCommand extends Command
         $password = (string) $io->askQuestion($question);
 
         try {
-            $tenant = $this->tenants->createWithAdmin($name, $firstName, $lastName, $email, $password);
+            $tenant = $this->tenants->createWithAdmin($name, $firstName, $lastName, $email, $password, $slug);
         } catch (ApiException $e) {
             $io->error([$e->errorCode(), ...array_map(
                 static fn(string $field, array $codes): string => $field . ': ' . implode(', ', $codes),
@@ -56,7 +59,7 @@ final class TenantCreateCommand extends Command
             return Command::FAILURE;
         }
 
-        $io->success("Tenant « {$tenant->name} » créé ({$tenant->id}), administrateur : {$email}");
+        $io->success("Tenant « {$tenant->name} » créé ({$tenant->id}, adresse guest-app : {$tenant->slug}), administrateur : {$email}");
 
         return Command::SUCCESS;
     }

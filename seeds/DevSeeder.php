@@ -20,13 +20,15 @@ final class DevSeeder extends AbstractSeed
         }
         $existing = $this->fetchRow("SELECT id FROM tenants WHERE name = 'Casamea · Conciergerie'");
         if (is_array($existing)) {
+            // Un tenant créé avant le slug a reçu `casamea-conciergerie` à la migration : en dev, on lui donne l'adresse courte.
+            $this->execute("UPDATE tenants SET slug = 'casamea' WHERE id = '" . $existing['id'] . "' AND slug = 'casamea-conciergerie'");
             $this->seedCompany((string) $existing['id']);
 
             return;
         }
 
         $tenantId = Uuid::uuid7()->toString();
-        $this->table('tenants')->insert(['id' => $tenantId, 'name' => 'Casamea · Conciergerie'])->saveData();
+        $this->table('tenants')->insert(['id' => $tenantId, 'name' => 'Casamea · Conciergerie', 'slug' => 'casamea'])->saveData();
         $this->seedCompany($tenantId);
 
         $hash = password_hash(self::PASSWORD, PASSWORD_ARGON2ID);

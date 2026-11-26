@@ -7,6 +7,7 @@ namespace Casamiza\Tests;
 use Casamiza\Infrastructure\Persistence\Database;
 use Casamiza\Kernel;
 use Casamiza\Shared\AuthSettings;
+use Casamiza\Shared\GuestSettings;
 use Casamiza\Shared\Settings;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -48,6 +49,7 @@ abstract class AppTestCase extends TestCase
             'logPath' => sys_get_temp_dir() . '/casamiza-test.log',
             'logLevel' => 'emergency',
             'projectRoot' => dirname(__DIR__),
+            'guest' => new GuestSettings(urlTemplate: 'http://{slug}.localhost:5174', linkGraceDays: 14, accessTtlMinutes: 15),
         ];
 
         return new Settings(...array_merge($defaults, $overrides));

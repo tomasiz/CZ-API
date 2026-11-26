@@ -9,6 +9,9 @@ use Casamiza\Http\Controller\CompanyController;
 use Casamiza\Http\Controller\CostController;
 use Casamiza\Http\Controller\DashboardController;
 use Casamiza\Http\Controller\ExtraController;
+use Casamiza\Http\Controller\GuestBrandingController;
+use Casamiza\Http\Controller\GuestMeController;
+use Casamiza\Http\Controller\GuestSessionController;
 use Casamiza\Http\Controller\GuestyCostController;
 use Casamiza\Http\Controller\HealthController;
 use Casamiza\Http\Controller\IntegrationController;
@@ -25,6 +28,7 @@ use Casamiza\Http\Controller\SyncController;
 use Casamiza\Http\Controller\TeamController;
 use Casamiza\Http\Middleware\AuthMiddleware;
 use Casamiza\Http\Middleware\CsrfOriginMiddleware;
+use Casamiza\Http\Middleware\GuestAuthMiddleware;
 use Casamiza\Http\Middleware\RoleMiddleware;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -43,6 +47,18 @@ return static function (App $app): void {
             $auth->post('/forgot-password', [AuthController::class, 'forgotPassword']);
             $auth->post('/reset-password', [AuthController::class, 'resetPassword']);
         })->add(CsrfOriginMiddleware::class);
+
+        // Guest-app (voyageurs) : jeton Bearer d'audience `casamiza-guest`, pas de cookie, CORS propre (adresse d'un tenant).
+        // Le tenant d'une session vient du jeton du lien ; l'habillage public est lu par le slug de l'adresse.
+        $v1->group('/guest', function (RouteCollectorProxy $guest): void {
+            $guest->get('/branding', [GuestBrandingController::class, 'show']);
+            $guest->get('/branding/logo', [GuestBrandingController::class, 'logo']);
+            $guest->post('/session', [GuestSessionController::class, 'create']);
+
+            $guest->group('', function (RouteCollectorProxy $authenticated): void {
+                $authenticated->get('/me', [GuestMeController::class, 'show']);
+            })->add(GuestAuthMiddleware::class);
+        });
 
         // Authentifiées : le tenant vient du JWT. Restreindre un rôle : ->add(new RoleMiddleware(Role::Admin)).
         $v1->group('', function (RouteCollectorProxy $api): void {

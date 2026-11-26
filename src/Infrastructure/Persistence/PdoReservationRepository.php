@@ -194,6 +194,13 @@ final class PdoReservationRepository extends BaseRepository implements Reservati
         return $flags;
     }
 
+    public function find(string $id): ?Reservation
+    {
+        $row = $this->findRow($id);
+
+        return $row === null ? null : $this->hydrate($row, $this->flagsOf((string) $row['id']));
+    }
+
     public function findByGuestyId(string $guestyId): ?Reservation
     {
         $row = $this->selectOne('guesty_id = :guesty_id', ['guesty_id' => $guestyId]);
