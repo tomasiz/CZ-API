@@ -12,6 +12,8 @@ use Casamiza\Domain\Extra\VatRates;
 use Casamiza\Domain\Owner\Owner;
 use Casamiza\Domain\Owner\OwnerType;
 use Casamiza\Domain\Property\Property;
+use Casamiza\Domain\Property\PropertyAccess;
+use Casamiza\Domain\Property\PropertyGuide;
 use Casamiza\Domain\Reservation\FinancialField;
 use Casamiza\Domain\Reservation\FlagReason;
 use Casamiza\Domain\Reservation\Platform;
@@ -25,6 +27,7 @@ use Casamiza\Infrastructure\Persistence\PdoOwnerRepository;
 use Casamiza\Infrastructure\Persistence\PdoPropertyRepository;
 use Casamiza\Infrastructure\Persistence\PdoReservationRepository;
 use Casamiza\Infrastructure\Persistence\PdoStatementRepository;
+use Casamiza\Infrastructure\Security\Encryptor;
 use Casamiza\Shared\TenantContext;
 use Casamiza\Tests\AppTestCase;
 use DateTimeImmutable;
@@ -39,7 +42,7 @@ final class PdoSyncRepositoriesTest extends AppTestCase
     {
         $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
         $pdo->exec("CREATE TABLE owners (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, guesty_id TEXT NOT NULL, name TEXT NOT NULL, first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT 'individual', company_name TEXT NOT NULL DEFAULT '', siret TEXT NOT NULL DEFAULT '', commission NUMERIC NULL, guesty_active INTEGER NOT NULL DEFAULT 1, stripe_secret_encrypted TEXT NULL, archived_at TEXT NULL, UNIQUE (tenant_id, guesty_id))");
-        $pdo->exec("CREATE TABLE properties (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, guesty_id TEXT NOT NULL, owner_id TEXT NULL, owner_manual INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', cleaning_fee NUMERIC NOT NULL DEFAULT 0, linen_fee NUMERIC NOT NULL DEFAULT 0, archived_at TEXT NULL, guesty_title TEXT NULL, display_name TEXT NULL, cover_source_url TEXT NULL, cover_path TEXT NULL, cover_copied_from TEXT NULL, UNIQUE (tenant_id, guesty_id))");
+        $pdo->exec("CREATE TABLE properties (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, guesty_id TEXT NOT NULL, owner_id TEXT NULL, owner_manual INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', cleaning_fee NUMERIC NOT NULL DEFAULT 0, linen_fee NUMERIC NOT NULL DEFAULT 0, archived_at TEXT NULL, guesty_title TEXT NULL, display_name TEXT NULL, cover_source_url TEXT NULL, cover_path TEXT NULL, cover_copied_from TEXT NULL, guide TEXT NULL, access_encrypted TEXT NULL, UNIQUE (tenant_id, guesty_id))");
         $this->database = new Database($this->settings(), $pdo);
     }
 
@@ -149,8 +152,9 @@ final class PdoSyncRepositoriesTest extends AppTestCase
 
     public function testPropertiesRoundTripAndAreIsolatedByTenant(): void
     {
-        $a = new PdoPropertyRepository($this->database, $this->context('tenant-a'));
-        $b = new PdoPropertyRepository($this->database, $this->context('tenant-b'));
+        $encryptor = new Encryptor(str_repeat('k', 32));
+        $a = new PdoPropertyRepository($this->database, $this->context('tenant-a'), $encryptor);
+        $b = new PdoPropertyRepository($this->database, $this->context('tenant-b'), $encryptor);
 
         $a->add(new Property('prop-a', 'l-1', 'owner-a', 'Villa', '2 quai', 83.0, 25.5, null));
         $a->add(new Property('prop-a2', 'l-2', null, 'Orphelin', '', 0.0, 0.0, null));
@@ -164,6 +168,22 @@ final class PdoSyncRepositoriesTest extends AppTestCase
 
         $b->update(new Property('prop-a', 'l-1', null, 'Pirate', '', 0.0, 0.0, null));
         self::assertSame('Villa', $a->all()[1]->name);
+
+        // Informations pratiques : le JSON est relu à l'identique, le Wi-Fi et les codes sont chiffrés au repos.
+        $guide = new PropertyGuide(bedrooms: 1, checkInTime: '16:00', parkingInstructions: 'Rue principale', amenities: ['Wifi', 'Dishwasher']);
+        $a->update($rows[1]->withGuide($guide, new PropertyAccess('wifi-secret', '2405', null)));
+        $stored = $a->find('prop-a');
+        self::assertNotNull($stored);
+        self::assertEquals($guide, $stored->guide);
+        self::assertSame('2405', $stored->access->doorCode);
+        self::assertSame('wifi-secret', $stored->access->wifiPassword);
+        $statement = $this->database->pdo()->query("SELECT guide, access_encrypted FROM properties WHERE id = 'prop-a'");
+        self::assertNotFalse($statement);
+        $raw = $statement->fetch(PDO::FETCH_ASSOC);
+        self::assertIsArray($raw);
+        self::assertStringNotContainsString('wifi-secret', (string) $raw['access_encrypted']);
+        self::assertStringNotContainsString('2405', (string) $raw['access_encrypted']);
+        self::assertNull($b->find('prop-a'), 'Un autre tenant ne lit rien.');
 
         // L'affectation manuelle est conservée, et find() est borné au tenant.
         $a->update($rows[1]->assignedTo('owner-z'));

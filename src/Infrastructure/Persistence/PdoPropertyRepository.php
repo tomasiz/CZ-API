@@ -5,12 +5,24 @@ declare(strict_types=1);
 namespace Casamiza\Infrastructure\Persistence;
 
 use Casamiza\Domain\Property\Property;
+use Casamiza\Domain\Property\PropertyAccess;
+use Casamiza\Domain\Property\PropertyGuide;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
+use Casamiza\Infrastructure\Security\Encryptor;
+use Casamiza\Shared\TenantContext;
+use JsonException;
+use Throwable;
 use UnexpectedValueException;
 
 /** Logements du tenant courant. */
 final class PdoPropertyRepository extends BaseRepository implements PropertyRepositoryInterface
 {
+    /** Le chiffreur sert au Wi-Fi et aux codes d'accès (`access_encrypted`) : ils n'existent en clair qu'en mémoire. */
+    public function __construct(Database $database, TenantContext $tenant, private readonly Encryptor $encryptor)
+    {
+        parent::__construct($database, $tenant);
+    }
+
     protected function table(): string
     {
         return 'properties';
@@ -54,7 +66,33 @@ final class PdoPropertyRepository extends BaseRepository implements PropertyRepo
             'cover_source_url' => $property->coverSourceUrl,
             'cover_path' => $property->coverPath,
             'cover_copied_from' => $property->coverCopiedFrom,
+            'guide' => json_encode($property->guide->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'access_encrypted' => $property->access->isEmpty()
+                ? null
+                : $this->encryptor->encrypt(json_encode($property->access->toArray(), JSON_THROW_ON_ERROR)),
         ];
+    }
+
+    private function decodeGuide(mixed $json): PropertyGuide
+    {
+        try {
+            return PropertyGuide::fromArray(is_string($json) ? json_decode($json, true, 512, JSON_THROW_ON_ERROR) : null);
+        } catch (JsonException) {
+            return new PropertyGuide();
+        }
+    }
+
+    /** Un secret illisible (clé changée, valeur abîmée) devient « aucun accès » : il sera réécrit à la prochaine synchro. */
+    private function decodeAccess(mixed $encrypted): PropertyAccess
+    {
+        if (!is_string($encrypted) || $encrypted === '') {
+            return new PropertyAccess();
+        }
+        try {
+            return PropertyAccess::fromArray(json_decode($this->encryptor->decrypt($encrypted), true, 512, JSON_THROW_ON_ERROR));
+        } catch (Throwable) {
+            return new PropertyAccess();
+        }
     }
 
     /** @param array<array-key, mixed> $row */
@@ -80,6 +118,8 @@ final class PdoPropertyRepository extends BaseRepository implements PropertyRepo
             coverSourceUrl: self::nullableString($row['cover_source_url'] ?? null),
             coverPath: self::nullableString($row['cover_path'] ?? null),
             coverCopiedFrom: self::nullableString($row['cover_copied_from'] ?? null),
+            guide: $this->decodeGuide($row['guide'] ?? null),
+            access: $this->decodeAccess($row['access_encrypted'] ?? null),
         );
     }
 

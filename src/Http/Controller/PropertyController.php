@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Casamiza\Http\Controller;
 
+use Casamiza\Domain\Auth\AccessClaims;
 use Casamiza\Domain\Extra\ExtraService;
+use Casamiza\Domain\Property\PropertyCoverService;
 use Casamiza\Domain\Property\PropertyService;
+use Casamiza\Domain\User\Role;
 use Casamiza\Http\Request\Input;
 use Casamiza\Http\Resource\PropertyResource;
 use Casamiza\Http\Response\JsonResponder;
+use Casamiza\Shared\Exception\UnauthorizedException;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -17,9 +21,44 @@ final readonly class PropertyController
 {
     public function __construct(
         private PropertyService $properties,
+        private PropertyCoverService $covers,
         private ExtraService $extras,
         private JsonResponder $json,
     ) {}
+
+    /**
+     * Fiche d'un logement (tous les rôles) ; le Wi-Fi et les codes d'accès ne sont renvoyés qu'aux administrateurs.
+     *
+     * @param array<string, string> $args
+     */
+    public function show(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $claims = $request->getAttribute(AccessClaims::class);
+        if (!$claims instanceof AccessClaims) {
+            throw new UnauthorizedException('unauthenticated');
+        }
+        $row = $this->properties->detail($args['id']);
+        $admin = $claims->role === Role::Admin;
+
+        // Contient des codes d'accès pour un administrateur : jamais mis en cache.
+        return $this->json->data($response, PropertyResource::detail($row['property'], $row['ownerName'], $row['ownerActive'], $this->extras->vatRates(), $admin))
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Photo de couverture du logement (tous les rôles), copiée et réduite à la première demande.
+     *
+     * @param array<string, string> $args
+     */
+    public function cover(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $response->getBody()->write($this->covers->coverOf($args['id']));
+
+        return $response
+            ->withStatus(200)
+            ->withHeader('Content-Type', 'image/webp')
+            ->withHeader('Cache-Control', 'private, max-age=3600');
+    }
 
     public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {

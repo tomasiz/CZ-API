@@ -10,6 +10,7 @@ use Casamiza\Http\Controller\CostController;
 use Casamiza\Http\Controller\DashboardController;
 use Casamiza\Http\Controller\ExtraController;
 use Casamiza\Http\Controller\GuestBrandingController;
+use Casamiza\Http\Controller\GuestGuideController;
 use Casamiza\Http\Controller\GuestMeController;
 use Casamiza\Http\Controller\GuestPhotoController;
 use Casamiza\Http\Controller\GuestServicesController;
@@ -62,6 +63,7 @@ return static function (App $app): void {
                 $authenticated->get('/me', [GuestMeController::class, 'show']);
                 $authenticated->get('/services', [GuestServicesController::class, 'index']);
                 $authenticated->get('/property-photo', [GuestPhotoController::class, 'show']);
+                $authenticated->get('/guide', [GuestGuideController::class, 'show']);
             })->add(GuestAuthMiddleware::class);
         });
 
@@ -90,6 +92,8 @@ return static function (App $app): void {
             // Propriétaires et logements (importés de Guesty) : tous les membres ; la synchronisation aussi.
             $api->get('/owners', [OwnerController::class, 'index']);
             $api->get('/properties', [PropertyController::class, 'index']);
+            $api->get('/properties/{id}', [PropertyController::class, 'show']);
+            $api->get('/properties/{id}/cover', [PropertyController::class, 'cover']);
             $api->post('/sync/guesty', [SyncController::class, 'guesty']);
             // Réservations d'un mois (check-out), réimportées de Guesty : tous les membres.
             $api->post('/sync/reservations', [SyncController::class, 'reservations']);

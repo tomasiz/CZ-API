@@ -42,6 +42,19 @@ final readonly class PropertyService
     }
 
     /**
+     * Un logement (fiche d'administration).
+     *
+     * @return array{property: Property, ownerName: string|null, ownerActive: bool}
+     * @throws NotFoundException `property_not_found`
+     */
+    public function detail(string $id): array
+    {
+        $property = $this->properties->find($id) ?? throw new NotFoundException('property_not_found');
+
+        return $this->row($property, $this->ownersById());
+    }
+
+    /**
      * Affecte le logement à un propriétaire de Casamiza (`null` = aucun). Toutes ses réservations suivent, l'historique
      * compris ; les factures émises restent figées. La synchronisation Guesty ne change plus ce choix ensuite.
      * Les montants des réservations (commission du propriétaire) sont recalculés à la prochaine synchronisation.

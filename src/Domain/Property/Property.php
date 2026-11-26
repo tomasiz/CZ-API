@@ -36,6 +36,10 @@ final readonly class Property
         public ?string $coverPath = null,
         /** Adresse dont la copie a été faite : si elle diffère de `$coverSourceUrl`, la copie est périmée. */
         public ?string $coverCopiedFrom = null,
+        /** Informations pratiques lues dans Guesty (livret d'accueil), réécrites à chaque synchronisation. */
+        public PropertyGuide $guide = new PropertyGuide(),
+        /** Wi-Fi et codes d'accès lus dans Guesty (secrets, chiffrés au repos par le dépôt). */
+        public PropertyAccess $access = new PropertyAccess(),
     ) {}
 
     /** @param non-empty-string $id */
@@ -52,6 +56,8 @@ final readonly class Property
             $guesty->active ? null : $now,
             guestyTitle: $guesty->title,
             coverSourceUrl: $guesty->coverUrl,
+            guide: $guesty->guide,
+            access: $guesty->access,
         );
     }
 
@@ -70,6 +76,8 @@ final readonly class Property
             'archivedAt' => $guesty->active ? null : ($this->archivedAt ?? $now),
             'guestyTitle' => $guesty->title,
             'coverSourceUrl' => $guesty->coverUrl,
+            'guide' => $guesty->guide,
+            'access' => $guesty->access,
         ]);
     }
 
@@ -83,6 +91,12 @@ final readonly class Property
     public function withDisplayName(?string $displayName): self
     {
         return $this->with(['displayName' => $displayName === null || trim($displayName) === '' ? null : trim($displayName)]);
+    }
+
+    /** Informations pratiques et accès (venus de Guesty). */
+    public function withGuide(PropertyGuide $guide, PropertyAccess $access): self
+    {
+        return $this->with(['guide' => $guide, 'access' => $access]);
     }
 
     /** Copie de la photo faite sur nos serveurs, à partir de l'adresse courante de la photo. */

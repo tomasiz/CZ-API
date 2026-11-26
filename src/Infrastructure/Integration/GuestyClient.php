@@ -13,6 +13,8 @@ use Casamiza\Domain\Integration\CheckFailure;
 use Casamiza\Domain\Integration\IntegrationService;
 use Casamiza\Domain\Integration\Provider;
 use Casamiza\Domain\Owner\OwnerType;
+use Casamiza\Domain\Property\PropertyAccess;
+use Casamiza\Domain\Property\PropertyGuide;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
@@ -44,6 +46,11 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     private const RESERVATION_FIELDS = '_id listingId source status checkIn checkOut guest.fullName integration nightsCount guestsCount'
         . ' money.hostPayout money.hostServiceFee money.totalPaymentFees money.totalTaxes money.fareCleaning money.totalFees'
         . ' money.transientOccupancyTax money.fareAccommodationAdjusted money.payments atTimeOfConfirmation.taxes';
+
+    /** Champs d'un logement lus pour le livret d'accueil (couchages, horaires, instructions, contact, Wi-Fi, codes, équipements). */
+    private const GUIDE_FIELDS = 'propertyType bedrooms bathrooms beds accommodates areaSquareFeet timezone defaultCheckInTime'
+        . ' defaultCheckOutTime checkInInstructions checkOutInstructions parkingInstructions trashCollectedOn luggageStorage'
+        . ' hostName contactPhone wifiName wifiPassword doorCode lockCode amenities tags propertyLicenseNumber';
 
     /** Logements interrogés au plus pour retrouver les identifiants des champs de coûts. */
     private const FEE_LOOKUPS = 3;
@@ -109,7 +116,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     public function listings(): array
     {
         $session = $this->session();
-        $rows = $this->fetchAll($session, '/v1/listings', ['fields' => '_id title nickname address active owners customFields pictures']);
+        $rows = $this->fetchAll($session, '/v1/listings', ['fields' => '_id title nickname address active owners customFields pictures ' . self::GUIDE_FIELDS]);
         $fieldIds = $this->feeFieldIds($session, $rows);
 
         $listings = [];
@@ -138,10 +145,56 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
                 linenFee: self::customFieldAmount($row['customFields'] ?? null, $fieldIds['linen']),
                 title: self::firstNonEmpty(self::string($row['title'] ?? null)) ?: null,
                 coverUrl: self::coverUrl($row['pictures'] ?? null),
+                guide: self::guide($row),
+                access: new PropertyAccess(
+                    self::string($row['wifiPassword'] ?? null) ?: null,
+                    self::string($row['doorCode'] ?? null) ?: null,
+                    self::string($row['lockCode'] ?? null) ?: null,
+                ),
             );
         }
 
         return $listings;
+    }
+
+    /**
+     * Informations pratiques d'un logement (livret d'accueil) ; les secrets sont lus à part ({@see PropertyAccess}).
+     *
+     * @param array<array-key, mixed> $row
+     */
+    private static function guide(array $row): PropertyGuide
+    {
+        $address = self::map($row['address'] ?? null);
+        $instructions = self::map($row['checkInInstructions'] ?? null);
+        $area = $row['areaSquareFeet'] ?? null;
+        $license = self::string($row['propertyLicenseNumber'] ?? null);
+
+        return PropertyGuide::fromArray([
+            'propertyType' => $row['propertyType'] ?? null,
+            'bedrooms' => $row['bedrooms'] ?? null,
+            'bathrooms' => $row['bathrooms'] ?? null,
+            'beds' => $row['beds'] ?? null,
+            'accommodates' => $row['accommodates'] ?? null,
+            // Guesty stocke la surface en pieds carrés.
+            'areaSquareMeters' => (is_int($area) || is_float($area)) && $area > 0 ? round($area * 0.09290304, 1) : null,
+            'timezone' => $row['timezone'] ?? null,
+            'latitude' => $address['lat'] ?? null,
+            'longitude' => $address['lng'] ?? null,
+            'checkInTime' => $row['defaultCheckInTime'] ?? null,
+            'checkOutTime' => $row['defaultCheckOutTime'] ?? null,
+            'checkInMethod' => $instructions['primaryCheckIn'] ?? null,
+            'checkInNotes' => $instructions['notes'] ?? null,
+            'checkOutInstructions' => $row['checkOutInstructions'] ?? null,
+            'parkingInstructions' => $row['parkingInstructions'] ?? null,
+            'trashInstructions' => $row['trashCollectedOn'] ?? null,
+            'luggageStorage' => $row['luggageStorage'] ?? null,
+            'hostName' => $row['hostName'] ?? null,
+            'contactPhone' => $row['contactPhone'] ?? null,
+            'wifiName' => $row['wifiName'] ?? null,
+            'licenseNumber' => $license !== '' ? $license : null,
+            'amenities' => $row['amenities'] ?? null,
+            'tags' => $row['tags'] ?? null,
+        ]);
     }
 
     /**

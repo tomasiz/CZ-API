@@ -10,6 +10,20 @@ use Casamiza\Domain\Property\Property;
 /** Représentation JSON d'un logement. */
 final class PropertyResource
 {
+    /**
+     * Fiche d'un logement : la ligne de liste + les informations pratiques lues dans Guesty (`guide`) et, **pour un administrateur
+     * seulement**, le Wi-Fi et les codes d'accès (`access`, déchiffrés à la lecture ; `null` pour un gestionnaire).
+     *
+     * @return array<string, mixed>
+     */
+    public static function detail(Property $property, ?string $ownerName, bool $ownerActive, VatRates $vatRates, bool $admin): array
+    {
+        return self::toArray($property, $ownerName, $ownerActive, $vatRates) + [
+            'guide' => $property->guide->toArray(),
+            'access' => $admin ? $property->access->toArray() : null,
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function toArray(Property $property, ?string $ownerName, bool $ownerActive, VatRates $vatRates = new VatRates()): array
     {
