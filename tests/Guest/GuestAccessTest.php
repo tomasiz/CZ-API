@@ -12,11 +12,14 @@ use Casamiza\Domain\Tenant\Tenant;
 use Casamiza\Domain\Tenant\TenantStatus;
 use Casamiza\Shared\Exception\UnprocessableException;
 use Casamiza\Tests\Auth\AuthTestCase;
+use Casamiza\Tests\Support\ResetsTenantContext;
 use Psr\Http\Message\ResponseInterface;
 
 /** Accès d'un voyageur : émission du lien, échange contre un jeton d'accès, séjour lu avec ce jeton, isolation entre tenants. */
 final class GuestAccessTest extends AuthTestCase
 {
+    use ResetsTenantContext;
+
     private const ORIGIN_A = 'http://alpha.localhost:5174';
     private const ORIGIN_B = 'http://beta.localhost:5174';
 
@@ -56,24 +59,6 @@ final class GuestAccessTest extends AuthTestCase
             [],
         ), null, 'prop-' . $id));
         $this->context->reset();
-    }
-
-    /**
-     * En production chaque requête repart d'un contexte vide (`RequestIdMiddleware`) ; ici le contexte est partagé avec le
-     * test, qui le pose lui-même pour appeler les services : on le vide donc après chaque requête.
-     *
-     * @param \Slim\App<\Psr\Container\ContainerInterface|null> $app
-     * @param array<string, string> $headers
-     * @param array<string, mixed>|null $json
-     * @param array<string, string> $cookies
-     */
-    protected function request(\Slim\App $app, string $method, string $uri, array $headers = [], ?array $json = null, array $cookies = []): ResponseInterface
-    {
-        try {
-            return parent::request($app, $method, $uri, $headers, $json, $cookies);
-        } finally {
-            $this->context->reset();
-        }
     }
 
     private function access(): GuestAccessService

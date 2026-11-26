@@ -34,6 +34,7 @@ use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
 use Casamiza\Domain\Reservation\StripeFeesGatewayInterface;
+use Casamiza\Domain\Service\ServiceRepositoryInterface;
 use Casamiza\Domain\Statement\InvoicedMonthsInterface;
 use Casamiza\Domain\Statement\StatementRepositoryInterface;
 use Casamiza\Domain\Team\InvitationNotifierInterface;
@@ -67,6 +68,7 @@ use Casamiza\Infrastructure\Persistence\PdoOwnerStatsRepository;
 use Casamiza\Infrastructure\Persistence\PdoPropertyRepository;
 use Casamiza\Infrastructure\Persistence\PdoRefreshTokenRepository;
 use Casamiza\Infrastructure\Persistence\PdoReservationRepository;
+use Casamiza\Infrastructure\Persistence\PdoServiceRepository;
 use Casamiza\Infrastructure\Persistence\PdoStatementRepository;
 use Casamiza\Infrastructure\Persistence\PdoTenantRepository;
 use Casamiza\Infrastructure\Persistence\PdoTransaction;
@@ -110,6 +112,7 @@ return [
     LoginAttemptRepositoryInterface::class => get(PdoLoginAttemptRepository::class),
     TenantRepositoryInterface::class => get(PdoTenantRepository::class),
     GuestAccessTokenRepositoryInterface::class => get(PdoGuestAccessTokenRepository::class),
+    ServiceRepositoryInterface::class => get(PdoServiceRepository::class),
     UserRepositoryInterface::class => get(PdoUserRepository::class),
     UserTokenRepositoryInterface::class => get(PdoUserTokenRepository::class),
     InvitationNotifierInterface::class => get(MailerSendInvitationNotifier::class),

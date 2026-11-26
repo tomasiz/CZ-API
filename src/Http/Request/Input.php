@@ -87,6 +87,95 @@ final class Input
         return $value;
     }
 
+    /** Booléen JSON facultatif : null si absent. */
+    public function optionalBoolean(string $field): ?bool
+    {
+        $value = $this->data[$field] ?? null;
+        if ($value === null) {
+            return null;
+        }
+        if (!is_bool($value)) {
+            $this->errors[$field][] = 'invalid_type';
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Textes par langue (`{"fr": "…", "en": "…"}`) : null si le champ est absent. Les valeurs sont nettoyées (espaces retirés,
+     * vides ignorées). Une langue hors de `$allowedLocales` ou un texte trop long est une erreur du champ.
+     *
+     * @param list<string> $allowedLocales
+     * @return array<string, string>|null
+     */
+    public function localizedTexts(string $field, int $maxLength, array $allowedLocales): ?array
+    {
+        if (!array_key_exists($field, $this->data) || $this->data[$field] === null) {
+            return null;
+        }
+        $raw = $this->data[$field];
+        if (!is_array($raw) || ($raw !== [] && array_is_list($raw))) {
+            $this->errors[$field][] = 'invalid_type';
+
+            return null;
+        }
+        $texts = [];
+        foreach ($raw as $locale => $text) {
+            if (!in_array((string) $locale, $allowedLocales, true)) {
+                $this->errors[$field][] = 'invalid_value';
+
+                return null;
+            }
+            if (!is_string($text)) {
+                $this->errors[$field . '.' . $locale][] = 'invalid_type';
+
+                continue;
+            }
+            $text = trim($text);
+            if (mb_strlen($text) > $maxLength) {
+                $this->errors[$field . '.' . $locale][] = 'too_long';
+
+                continue;
+            }
+            if ($text !== '') {
+                $texts[(string) $locale] = $text;
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * Liste de textes courts (identifiants) ou null : le champ doit être présent (voir `has()`), `null` signifie « tous ».
+     *
+     * @return list<string>|null
+     */
+    public function nullableStringList(string $field, int $maxItems, int $maxLength): ?array
+    {
+        $value = $this->data[$field] ?? null;
+        if ($value === null) {
+            return null;
+        }
+        if (!is_array($value) || !array_is_list($value) || count($value) > $maxItems) {
+            $this->errors[$field][] = is_array($value) ? 'too_many' : 'invalid_type';
+
+            return null;
+        }
+        $items = [];
+        foreach ($value as $item) {
+            if (!is_string($item) || $item === '' || strlen($item) > $maxLength) {
+                $this->errors[$field][] = 'invalid_value';
+
+                return null;
+            }
+            $items[$item] = $item;
+        }
+
+        return array_values($items);
+    }
+
     /** Montant en euros (au plus 2 décimales, virgule acceptée, négatif accepté : un avoir) ; null si absent (obligatoire si `$required`). */
     public function money(string $field, bool $required, float $max = 100000): ?float
     {
@@ -122,6 +211,12 @@ final class Input
         }
 
         return $date;
+    }
+
+    /** Une erreur a-t-elle déjà été relevée sur ce champ ? */
+    public function hasError(string $field): bool
+    {
+        return isset($this->errors[$field]);
     }
 
     /** Enregistre une erreur de format sur un champ (à lever avec assertValid()). */

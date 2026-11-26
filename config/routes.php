@@ -11,6 +11,7 @@ use Casamiza\Http\Controller\DashboardController;
 use Casamiza\Http\Controller\ExtraController;
 use Casamiza\Http\Controller\GuestBrandingController;
 use Casamiza\Http\Controller\GuestMeController;
+use Casamiza\Http\Controller\GuestServicesController;
 use Casamiza\Http\Controller\GuestSessionController;
 use Casamiza\Http\Controller\GuestyCostController;
 use Casamiza\Http\Controller\HealthController;
@@ -23,6 +24,7 @@ use Casamiza\Http\Controller\OwnerStatsController;
 use Casamiza\Http\Controller\PropertyController;
 use Casamiza\Http\Controller\ReservationController;
 use Casamiza\Http\Controller\SearchController;
+use Casamiza\Http\Controller\ServiceController;
 use Casamiza\Http\Controller\StatementController;
 use Casamiza\Http\Controller\SyncController;
 use Casamiza\Http\Controller\TeamController;
@@ -57,6 +59,7 @@ return static function (App $app): void {
 
             $guest->group('', function (RouteCollectorProxy $authenticated): void {
                 $authenticated->get('/me', [GuestMeController::class, 'show']);
+                $authenticated->get('/services', [GuestServicesController::class, 'index']);
             })->add(GuestAuthMiddleware::class);
         });
 
@@ -64,6 +67,14 @@ return static function (App $app): void {
         $v1->group('', function (RouteCollectorProxy $api): void {
             $api->get('/me', [MeController::class, 'show']);
             $api->patch('/me', [MeController::class, 'update']);
+
+            // Catalogue des ventes additionnelles : lecture pour tous les membres, modification (prix compris) pour les administrateurs.
+            $api->get('/services', [ServiceController::class, 'index']);
+            $api->group('/services', function (RouteCollectorProxy $services): void {
+                $services->post('', [ServiceController::class, 'create']);
+                $services->patch('/{id}', [ServiceController::class, 'update']);
+                $services->delete('/{id}', [ServiceController::class, 'remove']);
+            })->add(new RoleMiddleware(Role::Admin));
 
             // Lecture de l'équipe : tous les membres ; modification : administrateurs seulement.
             $api->get('/team', [TeamController::class, 'index']);

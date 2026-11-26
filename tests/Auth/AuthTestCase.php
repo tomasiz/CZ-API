@@ -28,6 +28,7 @@ use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
+use Casamiza\Domain\Service\ServiceRepositoryInterface;
 use Casamiza\Domain\Statement\InvoicedMonthsInterface;
 use Casamiza\Domain\Statement\StatementRepositoryInterface;
 use Casamiza\Domain\Team\InvitationNotifierInterface;
@@ -71,6 +72,7 @@ use Casamiza\Tests\Support\InMemoryPasswordResetNotifier;
 use Casamiza\Tests\Support\InMemoryProperties;
 use Casamiza\Tests\Support\InMemoryRefreshTokens;
 use Casamiza\Tests\Support\InMemoryReservations;
+use Casamiza\Tests\Support\InMemoryServices;
 use Casamiza\Tests\Support\InMemoryStatements;
 use Casamiza\Tests\Support\InMemoryTenants;
 use Casamiza\Tests\Support\InMemoryUsers;
@@ -121,6 +123,7 @@ abstract class AuthTestCase extends AppTestCase
     protected InMemoryCompanySettings $company;
     protected InMemoryLogoStorage $logos;
     protected InMemoryGuestAccessTokens $guestTokens;
+    protected InMemoryServices $services;
     protected FakeDocumentRenderer $renderer;
     protected TenantContext $context;
 
@@ -176,6 +179,7 @@ abstract class AuthTestCase extends AppTestCase
         $this->company = new InMemoryCompanySettings($context);
         $this->logos = new InMemoryLogoStorage();
         $this->guestTokens = new InMemoryGuestAccessTokens();
+        $this->services = new InMemoryServices($context);
         $this->renderer = new FakeDocumentRenderer();
         $this->thirdParty = new MockHandler();
         $calls = new \ArrayObject();
@@ -228,6 +232,7 @@ abstract class AuthTestCase extends AppTestCase
             CompanySettingsRepositoryInterface::class => $this->company,
             LogoStorageInterface::class => $this->logos,
             GuestAccessTokenRepositoryInterface::class => $this->guestTokens,
+            ServiceRepositoryInterface::class => $this->services,
             DocumentRendererInterface::class => $this->renderer,
             ClientInterface::class => new Client(['handler' => $stack]),
             Transaction::class => new ImmediateTransaction(),

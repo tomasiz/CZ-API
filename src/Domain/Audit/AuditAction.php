@@ -32,6 +32,9 @@ enum AuditAction: string
     case BeyondFeesImported = 'beyond_fees_imported';
     case GuestyCostsImported = 'guesty_costs_imported';
     case GuestyCostInvoiceDeleted = 'guesty_cost_invoice_deleted';
+    case ServiceCreated = 'service_created';
+    case ServiceUpdated = 'service_updated';
+    case ServiceDeleted = 'service_deleted';
 
     // Factures
     case InvoiceCreated = 'invoice_created';
@@ -48,7 +51,7 @@ enum AuditAction: string
             self::MemberRoleChanged, self::MemberRemoved => AuditFamily::Team,
             self::OwnerStripeKeySet, self::OwnerStripeKeyRemoved, self::IntegrationSaved,
             self::IntegrationRemoved, self::CompanySettingsUpdated, self::PropertyOwnerChanged,
-            self::BeyondFeesImported, self::GuestyCostsImported, self::GuestyCostInvoiceDeleted => AuditFamily::Settings,
+            self::BeyondFeesImported, self::GuestyCostsImported, self::GuestyCostInvoiceDeleted, self::ServiceCreated, self::ServiceUpdated, self::ServiceDeleted => AuditFamily::Settings,
             self::InvoiceCreated, self::InvoicePaymentUpdated, self::InvoiceEmailed,
             self::InvoicesImported => AuditFamily::Invoices,
         };

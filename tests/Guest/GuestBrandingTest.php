@@ -9,30 +9,15 @@ use Casamiza\Domain\Company\CompanySettingsPatch;
 use Casamiza\Domain\Tenant\Tenant;
 use Casamiza\Domain\Tenant\TenantStatus;
 use Casamiza\Tests\Auth\AuthTestCase;
+use Casamiza\Tests\Support\ResetsTenantContext;
 use Psr\Http\Message\ResponseInterface;
 
 /** Habillage public d'un tenant (lu avant tout jeton) : nom, couleurs, logo. */
 final class GuestBrandingTest extends AuthTestCase
 {
-    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+    use ResetsTenantContext;
 
-    /**
-     * En production chaque requête repart d'un contexte vide (`RequestIdMiddleware`) ; ici le contexte est partagé avec le
-     * test, qui le pose lui-même : on le vide donc après chaque requête.
-     *
-     * @param \Slim\App<\Psr\Container\ContainerInterface|null> $app
-     * @param array<string, string> $headers
-     * @param array<string, mixed>|null $json
-     * @param array<string, string> $cookies
-     */
-    protected function request(\Slim\App $app, string $method, string $uri, array $headers = [], ?array $json = null, array $cookies = []): ResponseInterface
-    {
-        try {
-            return parent::request($app, $method, $uri, $headers, $json, $cookies);
-        } finally {
-            $this->context->reset();
-        }
-    }
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
 
     private function branding(string $slug): ResponseInterface
     {
