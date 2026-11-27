@@ -43,6 +43,8 @@ final readonly class PropertyGuide
         public ?string $licenseNumber = null,
         public array $amenities = [],
         public array $tags = [],
+        /** Modèle de capsules de la machine à café (champ personnalisé Guesty `machine_cafe`, ex. « Nespresso »). */
+        public ?string $coffeeMachine = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -82,6 +84,7 @@ final readonly class PropertyGuide
             licenseNumber: self::text($data['licenseNumber'] ?? null),
             amenities: self::texts($data['amenities'] ?? null),
             tags: self::texts($data['tags'] ?? null),
+            coffeeMachine: self::text($data['coffeeMachine'] ?? null),
         );
     }
 

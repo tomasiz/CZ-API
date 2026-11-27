@@ -61,6 +61,7 @@ final class GuestySyncTest extends AuthTestCase
                 ['fieldId' => 'F-OTHER', 'value' => 'https://maps.example/x'],
                 ['fieldId' => 'F-CLEAN', 'value' => $fee],
                 ['fieldId' => 'F-LINEN', 'value' => (string) $linen],
+                ['fieldId' => 'F-COFFEE', 'value' => ' Nespresso '],
             ],
         ];
     }
@@ -72,6 +73,7 @@ final class GuestySyncTest extends AuthTestCase
             ['fieldId' => 'F-OTHER', 'displayName' => 'lien_gps', 'key' => 'lien_gps', 'type' => 'longtext', 'value' => 'x'],
             ['fieldId' => 'F-CLEAN', 'displayName' => 'cout_mnage', 'key' => 'cout_ménage', 'type' => 'number', 'value' => '80'],
             ['fieldId' => 'F-LINEN', 'displayName' => 'cout_linge', 'key' => 'cout_linge', 'type' => 'number', 'value' => '20'],
+            ['fieldId' => 'F-COFFEE', 'displayName' => 'machine_cafe', 'key' => 'Machine Cafe', 'type' => 'longtext', 'value' => 'Nespresso'],
         ]]);
     }
 
@@ -374,6 +376,10 @@ final class GuestySyncTest extends AuthTestCase
         $without = $this->properties->byGuestyId('tenant-a', 'L2');
         self::assertSame([83.0, 17.0], [$withFees->cleaningFee ?? null, $withFees->linenFee ?? null]);
         self::assertSame([0.0, 0.0], [$without->cleaningFee ?? null, $without->linenFee ?? null]);
+        // Le modèle de capsules (champ `machine_cafe`) est rangé dans le livret, nettoyé ; absent = nul.
+        self::assertSame('Nespresso', $withFees->guide->coffeeMachine ?? null);
+        self::assertNotNull($without);
+        self::assertNull($without->guide->coffeeMachine);
         // Les noms des champs sont lus une seule fois, sur le logement qui en renseigne le plus.
         self::assertSame(1, count(array_filter($this->thirdPartyPaths(), static fn(string $p): bool => str_contains($p, '/properties-api/custom-fields/'))));
         self::assertContains('/v1/properties-api/custom-fields/L1', $this->thirdPartyPaths());

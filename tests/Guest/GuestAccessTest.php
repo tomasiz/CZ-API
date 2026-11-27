@@ -165,11 +165,12 @@ final class GuestAccessTest extends AuthTestCase
         self::assertSame(200, $response->getStatusCode());
         $data = $this->json($response)['data'];
         self::assertIsArray($data);
-        self::assertSame(['firstName', 'property', 'checkIn', 'checkOut', 'nights', 'guests'], array_keys($data));
+        self::assertSame(['firstName', 'property', 'checkIn', 'checkOut', 'nights', 'guests', 'phase'], array_keys($data));
         self::assertSame('Jean', $data['firstName'], 'Le prénom est remis en capitales de nom propre.');
         self::assertSame(['name' => 'Villa res-a', 'hasCover' => false], $data['property'], 'Le nom du logement, pas son adresse.');
         self::assertSame(5, $data['nights']);
         self::assertSame(2, $data['guests']);
+        self::assertContains($data['phase'], ['before', 'arrival', 'stay', 'departure', 'ended']);
         // Aucune donnée d'administration ne sort sur une page publique.
         $body = (string) $response->getBody();
         foreach (['G-res-a', '1 rue Secrète', 'owner', 'tenant', 'airbnb', 'Payout', '100'] as $secret) {

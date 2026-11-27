@@ -19,6 +19,7 @@ final class GuestStayResource
             'checkOut' => $s->checkOut->format('c'),
             'nights' => $s->nights,
             'guests' => $s->guests,
+            'phase' => $s->phase->value,
         ];
     }
 }

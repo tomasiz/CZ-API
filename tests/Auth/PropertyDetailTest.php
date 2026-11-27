@@ -50,7 +50,7 @@ final class PropertyDetailTest extends AuthTestCase
         $data = $this->data($response);
 
         self::assertSame('Glycines', $data['name']);
-        self::assertSame('Casamea | Studio', $data['guestName']);
+        self::assertSame('Studio', $data['guestName']);
         self::assertTrue($data['hasCover']);
         self::assertIsArray($data['guide']);
         self::assertSame('16:00', $data['guide']['checkInTime']);

@@ -8,6 +8,7 @@ use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use Casamiza\Domain\Reservation\Platform;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
 use Casamiza\Shared\Exception\NotFoundException;
+use Psr\Clock\ClockInterface;
 
 /** Séjour du voyageur connecté. Le tenant (du jeton d'accès) est déjà posé dans `TenantContext` par `GuestAuthMiddleware`. */
 final readonly class GuestStayService
@@ -15,6 +16,7 @@ final readonly class GuestStayService
     public function __construct(
         private ReservationRepositoryInterface $reservations,
         private PropertyRepositoryInterface $properties,
+        private ClockInterface $clock,
     ) {}
 
     /** @throws NotFoundException `guest_link_invalid` (réservation disparue de Guesty depuis l'ouverture du lien) */
@@ -34,6 +36,7 @@ final readonly class GuestStayService
             $reservation->nights,
             $reservation->guests,
             $property?->coverSourceUrl !== null,
+            GuestStayPhase::at($this->clock->now(), $reservation->checkIn, $reservation->checkOut),
         );
     }
 

@@ -145,7 +145,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
                 linenFee: self::customFieldAmount($row['customFields'] ?? null, $fieldIds['linen']),
                 title: self::firstNonEmpty(self::string($row['title'] ?? null)) ?: null,
                 coverUrl: self::coverUrl($row['pictures'] ?? null),
-                guide: self::guide($row),
+                guide: self::guide($row, self::customFieldText($row['customFields'] ?? null, $fieldIds['coffee'])),
                 access: new PropertyAccess(
                     self::string($row['wifiPassword'] ?? null) ?: null,
                     self::string($row['doorCode'] ?? null) ?: null,
@@ -162,7 +162,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
      *
      * @param array<array-key, mixed> $row
      */
-    private static function guide(array $row): PropertyGuide
+    private static function guide(array $row, ?string $coffeeMachine): PropertyGuide
     {
         $address = self::map($row['address'] ?? null);
         $instructions = self::map($row['checkInInstructions'] ?? null);
@@ -194,6 +194,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
             'licenseNumber' => $license !== '' ? $license : null,
             'amenities' => $row['amenities'] ?? null,
             'tags' => $row['tags'] ?? null,
+            'coffeeMachine' => $coffeeMachine,
         ]);
     }
 
@@ -338,19 +339,20 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     }
 
     /**
-     * Identifiants des champs personnalisés `cout_ménage` et `cout_linge`. Guesty ne donne les noms des champs que
-     * logement par logement : on interroge celui qui en renseigne le plus (il les porte presque sûrement tous), et on
-     * en essaie quelques autres si l'un manque. Les identifiants sont ceux du compte, identiques pour tous les logements.
+     * Identifiants des champs personnalisés `cout_ménage`, `cout_linge` et `machine_cafe` (modèle de capsules). Guesty ne
+     * donne les noms des champs que logement par logement : on interroge celui qui en renseigne le plus (il les porte
+     * presque sûrement tous), et on en essaie quelques autres si l'un manque. Les identifiants sont ceux du compte,
+     * identiques pour tous les logements.
      *
      * @param list<array<array-key, mixed>> $rows
-     * @return array{cleaning: string|null, linen: string|null}
+     * @return array{cleaning: string|null, linen: string|null, coffee: string|null}
      */
     private function feeFieldIds(GuestySession $session, array $rows): array
     {
         $candidates = array_filter($rows, static fn(array $row): bool => is_array($row['customFields'] ?? null) && $row['customFields'] !== []);
         usort($candidates, static fn(array $a, array $b): int => count(self::map($b['customFields'])) <=> count(self::map($a['customFields'])));
 
-        $ids = ['cleaning' => null, 'linen' => null];
+        $ids = ['cleaning' => null, 'linen' => null, 'coffee' => null];
         foreach (array_slice($candidates, 0, self::FEE_LOOKUPS) as $row) {
             $body = $this->getJson($session, '/v1/properties-api/custom-fields/' . rawurlencode(self::string($row['_id'] ?? null)));
             foreach (self::rows(self::map($body['customFields'] ?? null)) as $field) {
@@ -367,14 +369,35 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
                     $ids['cleaning'] = $fieldId;
                 } elseif (in_array('cout_linge', $names, true)) {
                     $ids['linen'] = $fieldId;
+                } elseif (array_intersect($names, ['machine_cafe', 'machinecafe']) !== []) {
+                    // `displayName` « machine_cafe », `key` « Machine Cafe ».
+                    $ids['coffee'] = $fieldId;
                 }
             }
+            // Le modèle de capsules est facultatif : il se lit dans la même réponse, sans appel de plus pour le chercher.
             if ($ids['cleaning'] !== null && $ids['linen'] !== null) {
                 break;
             }
         }
 
         return $ids;
+    }
+
+    /** Texte d'un champ personnalisé d'un logement ; nul s'il n'est pas renseigné (le nettoyage est fait par {@see PropertyGuide}). */
+    private static function customFieldText(mixed $customFields, ?string $fieldId): ?string
+    {
+        if ($fieldId === null) {
+            return null;
+        }
+        foreach (self::rows(self::map($customFields)) as $field) {
+            if (($field['fieldId'] ?? null) === $fieldId) {
+                $value = $field['value'] ?? null;
+
+                return is_string($value) ? $value : null;
+            }
+        }
+
+        return null;
     }
 
     /** Montant d'un champ personnalisé numérique d'un logement ; 0 s'il n'est pas renseigné ou pas numérique. */

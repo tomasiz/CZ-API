@@ -111,10 +111,23 @@ final readonly class Property
         return $this->coverPath !== null && $this->coverCopiedFrom === $this->coverSourceUrl;
     }
 
-    /** Nom montré au voyageur : celui de l'administrateur, à défaut le titre de l'annonce, à défaut le nom interne. */
+    /**
+     * Nom montré au voyageur : celui de l'administrateur (tel que saisi), à défaut le titre de l'annonce **sans son
+     * préfixe « Casamea | »**, à défaut le nom interne. Le titre Guesty reste stocké tel quel.
+     */
     public function guestName(): string
     {
-        return $this->displayName ?? $this->guestyTitle ?? $this->name;
+        if ($this->displayName !== null) {
+            return $this->displayName;
+        }
+        if ($this->guestyTitle !== null) {
+            $title = preg_replace('/^\s*Casamea\s*\|\s*/iu', '', $this->guestyTitle);
+            if ($title !== null && trim($title) !== '') {
+                return trim($title);
+            }
+        }
+
+        return $this->name;
     }
 
     public function archived(DateTimeImmutable $now): self

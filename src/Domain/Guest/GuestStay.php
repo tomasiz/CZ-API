@@ -21,5 +21,7 @@ final readonly class GuestStay
         public int $guests,
         /** Le logement a une photo de couverture (à lire sur `GET /guest/property-photo`). */
         public bool $hasCover = false,
+        /** Moment du séjour : l'application met en avant ce qu'il appelle. */
+        public GuestStayPhase $phase = GuestStayPhase::Before,
     ) {}
 }

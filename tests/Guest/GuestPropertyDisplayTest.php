@@ -113,7 +113,7 @@ final class GuestPropertyDisplayTest extends AuthTestCase
     public function testTheVoyageurSeesTheGuestyTitleThenTheDisplayNameOfTheAdministrator(): void
     {
         $token = $this->guestToken('tenant-a', 'res-a');
-        self::assertSame('Casamea | Studio • Jardin', $this->stayOf($token)['name'], 'À défaut de nom saisi : le titre de l’annonce.');
+        self::assertSame('Studio • Jardin', $this->stayOf($token)['name'], 'À défaut de nom saisi : le titre de l’annonce, sans le préfixe « Casamea | ».');
 
         $response = $this->patch('prop-a', ['displayName' => '  Studio Les Glycines  ']);
         self::assertSame(200, $response->getStatusCode());
@@ -128,7 +128,7 @@ final class GuestPropertyDisplayTest extends AuthTestCase
         $cleared = $this->json($this->patch('prop-a', ['displayName' => '']))['data'];
         self::assertIsArray($cleared);
         self::assertNull($cleared['displayName']);
-        self::assertSame('Casamea | Studio • Jardin', $cleared['guestName']);
+        self::assertSame('Studio • Jardin', $cleared['guestName']);
     }
 
     public function testWithoutAnyTitleTheInternalNameIsUsed(): void

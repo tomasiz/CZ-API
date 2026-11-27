@@ -41,6 +41,7 @@ final class GuestGuideTest extends AuthTestCase
             latitude: 41.93,
             longitude: 8.73,
             amenities: ['Bouilloire'],
+            coffeeMachine: 'Nespresso',
             tags: ['interne'],
             licenseNumber: 'LIC-1',
         );
@@ -196,12 +197,14 @@ final class GuestGuideTest extends AuthTestCase
         $data = $this->data($response);
 
         self::assertSame(
-            ['address', 'latitude', 'longitude', 'checkInTime', 'checkOutTime', 'checkOutInstructions', 'parking', 'trash', 'luggage', 'hostName', 'contactPhone', 'access'],
+            ['address', 'latitude', 'longitude', 'checkInTime', 'checkOutTime', 'checkOutInstructions', 'parking', 'trash', 'luggage', 'amenities', 'coffeeMachine', 'hostName', 'contactPhone', 'access'],
             array_keys($data),
         );
+        self::assertSame(['Bouilloire'], $data['amenities']);
+        self::assertSame('Nespresso', $data['coffeeMachine']);
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         $body = (string) $response->getBody();
-        foreach (['interne', 'LIC-1', 'Bouilloire', 'amenities', 'tags', 'guesty', 'tenant'] as $internal) {
+        foreach (['interne', 'LIC-1', 'tags', 'guesty', 'tenant'] as $internal) {
             self::assertStringNotContainsString($internal, $body);
         }
     }
