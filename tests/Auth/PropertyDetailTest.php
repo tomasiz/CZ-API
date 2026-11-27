@@ -59,16 +59,14 @@ final class PropertyDetailTest extends AuthTestCase
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'), 'Les codes ne sont jamais mis en cache.');
     }
 
-    public function testAManagerSeesTheGuideButNeverTheCodes(): void
+    public function testAManagerSeesTheGuideAndTheAccessCodes(): void
     {
         $response = $this->get('/v1/properties/prop-a', 'marc@a.test');
         $data = $this->data($response);
 
         self::assertIsArray($data['guide']);
-        self::assertNull($data['access']);
-        foreach (['wifi-secret', '2405', '2710'] as $secret) {
-            self::assertStringNotContainsString($secret, (string) $response->getBody());
-        }
+        self::assertSame(['wifiPassword' => 'wifi-secret', 'doorCode' => '2405', 'lockCode' => '2710'], $data['access']);
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
     }
 
     public function testTheListNeverCarriesTheCodes(): void

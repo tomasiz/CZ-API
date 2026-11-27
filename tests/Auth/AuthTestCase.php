@@ -28,6 +28,8 @@ use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
 use Casamiza\Domain\Property\CoverFetcherInterface;
 use Casamiza\Domain\Property\CoverStorageInterface;
+use Casamiza\Domain\Property\MediaStorageInterface;
+use Casamiza\Domain\Property\PropertyMediaRepositoryInterface;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
 use Casamiza\Domain\Service\ServiceRepositoryInterface;
@@ -70,10 +72,12 @@ use Casamiza\Tests\Support\InMemoryInvoiceFiles;
 use Casamiza\Tests\Support\InMemoryInvoices;
 use Casamiza\Tests\Support\InMemoryLoginAttempts;
 use Casamiza\Tests\Support\InMemoryLogoStorage;
+use Casamiza\Tests\Support\InMemoryMediaStorage;
 use Casamiza\Tests\Support\InMemoryOwners;
 use Casamiza\Tests\Support\InMemoryOwnerStats;
 use Casamiza\Tests\Support\InMemoryPasswordResetNotifier;
 use Casamiza\Tests\Support\InMemoryProperties;
+use Casamiza\Tests\Support\InMemoryPropertyMedia;
 use Casamiza\Tests\Support\InMemoryRefreshTokens;
 use Casamiza\Tests\Support\InMemoryReservations;
 use Casamiza\Tests\Support\InMemoryServices;
@@ -127,6 +131,8 @@ abstract class AuthTestCase extends AppTestCase
     protected InMemoryCompanySettings $company;
     protected InMemoryLogoStorage $logos;
     protected InMemoryCoverStorage $covers;
+    protected InMemoryPropertyMedia $propertyMedia;
+    protected InMemoryMediaStorage $mediaStorage;
     protected FakeCoverFetcher $coverFetcher;
     protected InMemoryGuestAccessTokens $guestTokens;
     protected InMemoryServices $services;
@@ -185,6 +191,8 @@ abstract class AuthTestCase extends AppTestCase
         $this->company = new InMemoryCompanySettings($context);
         $this->logos = new InMemoryLogoStorage();
         $this->covers = new InMemoryCoverStorage();
+        $this->propertyMedia = new InMemoryPropertyMedia($context);
+        $this->mediaStorage = new InMemoryMediaStorage();
         $this->coverFetcher = new FakeCoverFetcher();
         $this->guestTokens = new InMemoryGuestAccessTokens();
         $this->services = new InMemoryServices($context);
@@ -240,6 +248,8 @@ abstract class AuthTestCase extends AppTestCase
             CompanySettingsRepositoryInterface::class => $this->company,
             LogoStorageInterface::class => $this->logos,
             CoverStorageInterface::class => $this->covers,
+            PropertyMediaRepositoryInterface::class => $this->propertyMedia,
+            MediaStorageInterface::class => $this->mediaStorage,
             CoverFetcherInterface::class => $this->coverFetcher,
             GuestAccessTokenRepositoryInterface::class => $this->guestTokens,
             ServiceRepositoryInterface::class => $this->services,

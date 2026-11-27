@@ -11,16 +11,16 @@ use Casamiza\Domain\Property\Property;
 final class PropertyResource
 {
     /**
-     * Fiche d'un logement : la ligne de liste + les informations pratiques lues dans Guesty (`guide`) et, **pour un administrateur
-     * seulement**, le Wi-Fi et les codes d'accès (`access`, déchiffrés à la lecture ; `null` pour un gestionnaire).
+     * Fiche d'un logement : la ligne de liste + les informations pratiques lues dans Guesty (`guide`) et le Wi-Fi et les codes d'accès
+     * (`access`, déchiffrés à la lecture).
      *
      * @return array<string, mixed>
      */
-    public static function detail(Property $property, ?string $ownerName, bool $ownerActive, VatRates $vatRates, bool $admin): array
+    public static function detail(Property $property, ?string $ownerName, bool $ownerActive, VatRates $vatRates): array
     {
         return self::toArray($property, $ownerName, $ownerActive, $vatRates) + [
             'guide' => $property->guide->toArray(),
-            'access' => $admin ? $property->access->toArray() : null,
+            'access' => $property->access->toArray(),
         ];
     }
 

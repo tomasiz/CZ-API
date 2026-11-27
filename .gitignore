@@ -8,6 +8,8 @@
 /storage/invoices/*
 # Relevés Beyond Pricing conservés pour être retéléchargés : données d'exécution, jamais versionnées
 /storage/beyond/*
+# Médias des logements (photos du chemin d'arrivée…) : données d'exécution, importées par `arrival:import`
+/storage/media/*
 # Factures Guesty (xlsx) conservées : données d'exécution, jamais versionnées
 /storage/guesty/*
 .vite/

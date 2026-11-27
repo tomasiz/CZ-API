@@ -26,6 +26,9 @@ final readonly class GuestPhotoController
         return $response
             ->withStatus(200)
             ->withHeader('Content-Type', 'image/webp')
-            ->withHeader('Cache-Control', 'private, max-age=86400');
+            ->withHeader('Cache-Control', 'private, max-age=86400')
+            // Même adresse pour toutes les réservations : seul le jeton désigne le logement. Sans Vary, le navigateur
+            // réutiliserait la photo d'une réservation pour une autre.
+            ->withAddedHeader('Vary', 'Authorization');
     }
 }

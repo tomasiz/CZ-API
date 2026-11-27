@@ -41,12 +41,13 @@ final class GuestGuideResource
                 'hasWifi' => $g->hasWifi,
                 'hasCodes' => $g->hasCodes,
                 'hasArrivalNotes' => $g->hasArrivalNotes,
+                'hasArrivalSteps' => $g->hasArrivalSteps,
                 'checkInNotes' => $open ? $guide->checkInNotes : null,
                 'wifiName' => $open ? $guide->wifiName : null,
                 'wifiPassword' => $access?->wifiPassword,
                 'doorCode' => $access?->doorCode,
                 'lockCode' => $access?->lockCode,
-            ],
+            ] + ($open && $g->arrivalSteps > 0 ? ['arrivalSteps' => $g->arrivalSteps] : []),
         ];
     }
 }

@@ -191,6 +191,7 @@ final class GuestPropertyDisplayTest extends AuthTestCase
         self::assertSame(200, $first->getStatusCode());
         self::assertSame('image/webp', $first->getHeaderLine('Content-Type'));
         self::assertSame('private, max-age=86400', $first->getHeaderLine('Cache-Control'));
+        self::assertStringContainsString('Authorization', $first->getHeaderLine('Vary'), 'Même adresse pour toutes les réservations : le cache doit varier selon le jeton.');
         self::assertSame('WEBP-A', (string) $first->getBody());
 
         $second = $this->photo($token);

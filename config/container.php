@@ -33,6 +33,8 @@ use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
 use Casamiza\Domain\Property\CoverFetcherInterface;
 use Casamiza\Domain\Property\CoverStorageInterface;
+use Casamiza\Domain\Property\MediaStorageInterface;
+use Casamiza\Domain\Property\PropertyMediaRepositoryInterface;
 use Casamiza\Domain\Property\PropertyRepositoryInterface;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
 use Casamiza\Domain\Reservation\StripeFeesGatewayInterface;
@@ -68,6 +70,7 @@ use Casamiza\Infrastructure\Persistence\PdoInvoiceRepository;
 use Casamiza\Infrastructure\Persistence\PdoLoginAttemptRepository;
 use Casamiza\Infrastructure\Persistence\PdoOwnerRepository;
 use Casamiza\Infrastructure\Persistence\PdoOwnerStatsRepository;
+use Casamiza\Infrastructure\Persistence\PdoPropertyMediaRepository;
 use Casamiza\Infrastructure\Persistence\PdoPropertyRepository;
 use Casamiza\Infrastructure\Persistence\PdoRefreshTokenRepository;
 use Casamiza\Infrastructure\Persistence\PdoReservationRepository;
@@ -83,6 +86,7 @@ use Casamiza\Infrastructure\Storage\FileCoverStorage;
 use Casamiza\Infrastructure\Storage\FileGuestyCostStorage;
 use Casamiza\Infrastructure\Storage\FileInvoiceStorage;
 use Casamiza\Infrastructure\Storage\FileLogoStorage;
+use Casamiza\Infrastructure\Storage\FileMediaStorage;
 use Casamiza\Shared\AfterResponse;
 use Casamiza\Shared\RequestContext;
 use Casamiza\Shared\Settings;
@@ -130,6 +134,8 @@ return [
     StripeFeesGatewayInterface::class => get(StripeClient::class),
     OwnerRepositoryInterface::class => get(PdoOwnerRepository::class),
     PropertyRepositoryInterface::class => get(PdoPropertyRepository::class),
+    PropertyMediaRepositoryInterface::class => get(PdoPropertyMediaRepository::class),
+    MediaStorageInterface::class => static fn(ContainerInterface $c): FileMediaStorage => new FileMediaStorage($c->get(Settings::class)->projectRoot . '/storage'),
     ReservationRepositoryInterface::class => get(PdoReservationRepository::class),
     ExtraRepositoryInterface::class => get(PdoExtraRepository::class),
     StatementRepositoryInterface::class => get(PdoStatementRepository::class),

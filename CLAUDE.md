@@ -24,6 +24,7 @@ composer console -- tenant:create   # crée un tenant et son premier admin (CLI 
 composer console -- audit:purge     # supprime le journal d'audit de plus de 13 mois (cron)
 composer console -- tenant:slug --tenant=<id> --slug=<slug>   # adresse guest-app d'un tenant (<slug>.casamiza.app)
 composer console -- guest:link --tenant=<id> --reservation=<id>   # lien guest-app d'une réservation (dev, support)
+composer console -- arrival:import --tenant=<id> --dir=<dossier> [--apply]   # photos du chemin d'arrivée (simulation par défaut)
 composer rollback           # annule la dernière migration
 composer migration:status
 composer test               # PHPUnit (SQLite en mémoire, pas besoin de MySQL)

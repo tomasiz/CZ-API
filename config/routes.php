@@ -9,8 +9,10 @@ use Casamiza\Http\Controller\CompanyController;
 use Casamiza\Http\Controller\CostController;
 use Casamiza\Http\Controller\DashboardController;
 use Casamiza\Http\Controller\ExtraController;
+use Casamiza\Http\Controller\GuestArrivalStepController;
 use Casamiza\Http\Controller\GuestBrandingController;
 use Casamiza\Http\Controller\GuestGuideController;
+use Casamiza\Http\Controller\GuestLinkController;
 use Casamiza\Http\Controller\GuestMeController;
 use Casamiza\Http\Controller\GuestPhotoController;
 use Casamiza\Http\Controller\GuestServicesController;
@@ -64,6 +66,7 @@ return static function (App $app): void {
                 $authenticated->get('/services', [GuestServicesController::class, 'index']);
                 $authenticated->get('/property-photo', [GuestPhotoController::class, 'show']);
                 $authenticated->get('/guide', [GuestGuideController::class, 'show']);
+                $authenticated->get('/arrival-steps/{position:[0-9]{1,3}}', [GuestArrivalStepController::class, 'show']);
             })->add(GuestAuthMiddleware::class);
         });
 
@@ -100,6 +103,8 @@ return static function (App $app): void {
 
             // Réservations (importées de Guesty, montants calculés) : tous les membres ; recherche, filtres et pagination côté API.
             $api->get('/reservations', [ReservationController::class, 'index']);
+            // Lien guest-app d'une réservation (accès au Wi-Fi et aux codes) : tous les membres.
+            $api->post('/reservations/{id}/guest-link', [GuestLinkController::class, 'show']);
 
             // Recherche globale (barre du haut) : tous les membres ; les factures n'y figurent que pour un administrateur.
             $api->get('/search', [SearchController::class, 'index']);

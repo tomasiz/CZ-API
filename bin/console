@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use Casamiza\Console\ArrivalImportCommand;
 use Casamiza\Console\AuditPurgeCommand;
 use Casamiza\Console\BeyondImportCommand;
 use Casamiza\Console\GuestLinkCommand;
@@ -32,6 +33,7 @@ $application = new Application('Casamiza', '1.0');
 $application->addCommand($container->get(TenantCreateCommand::class));
 $application->addCommand($container->get(TenantSlugCommand::class));
 $application->addCommand($container->get(GuestLinkCommand::class));
+$application->addCommand($container->get(ArrivalImportCommand::class));
 $application->addCommand($container->get(UserResetPasswordCommand::class));
 $application->addCommand($container->get(AuditPurgeCommand::class));
 $application->addCommand($container->get(SyncGuestyCommand::class));

@@ -29,5 +29,9 @@ final readonly class GuestGuide
         public bool $hasWifi = false,
         public bool $hasCodes = false,
         public bool $hasArrivalNotes = false,
+        /** Le logement a des photos du chemin d'arrivée (sans en donner le nombre avant l'ouverture). */
+        public bool $hasArrivalSteps = false,
+        /** Nombre d'étapes : seulement quand la fenêtre est ouverte, 0 sinon. */
+        public int $arrivalSteps = 0,
     ) {}
 }

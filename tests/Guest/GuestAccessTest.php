@@ -157,6 +157,31 @@ final class GuestAccessTest extends AuthTestCase
         self::assertSame([], $this->guestTokens->rows);
     }
 
+    public function testStaffReadsTheGuestLinkOfAReservation(): void
+    {
+        $path = '/v1/reservations/res-a/guest-link';
+        $admin = $this->bearer($this->accessToken());
+
+        $first = $this->request($this->app, 'POST', $path, $admin);
+        self::assertSame(200, $first->getStatusCode());
+        self::assertSame('no-store', $first->getHeaderLine('Cache-Control'));
+        $data = $this->json($first)['data'];
+        self::assertIsArray($data);
+        self::assertMatchesRegularExpression('#^http://alpha\.localhost:5174/r/[A-Za-z0-9_-]{43}$#', (string) $data['url']);
+
+        $second = $this->json($this->request($this->app, 'POST', $path, $admin))['data'];
+        self::assertIsArray($second);
+        self::assertSame($data['url'], $second['url'], 'Le lien actif est relu à l\'identique.');
+
+        // Gestionnaire : même lien ; réservation d'un autre tenant : 404.
+        $manager = $this->json($this->request($this->app, 'POST', $path, $this->bearer($this->accessToken('marc@a.test'))))['data'];
+        self::assertIsArray($manager);
+        self::assertSame($data['url'], $manager['url']);
+        $other = $this->request($this->app, 'POST', '/v1/reservations/res-b/guest-link', $admin);
+        self::assertSame(404, $other->getStatusCode());
+        self::assertSame('reservation_not_found', $this->errorCode($other));
+    }
+
     public function testASessionOpensTheStayAndNothingElse(): void
     {
         $guestToken = $this->accessToken_($this->token('tenant-a', 'res-a'));
