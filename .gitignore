@@ -10,6 +10,8 @@
 /storage/beyond/*
 # Médias des logements (photos du chemin d'arrivée…) : données d'exécution, importées par `arrival:import`
 /storage/media/*
+# Photos de couverture copiées à la première demande : données d'exécution, jamais versionnées
+/storage/covers/*
 # Factures Guesty (xlsx) conservées : données d'exécution, jamais versionnées
 /storage/guesty/*
 .vite/
