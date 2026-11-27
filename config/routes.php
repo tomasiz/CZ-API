@@ -97,6 +97,7 @@ return static function (App $app): void {
             $api->get('/properties', [PropertyController::class, 'index']);
             $api->get('/properties/{id}', [PropertyController::class, 'show']);
             $api->get('/properties/{id}/cover', [PropertyController::class, 'cover']);
+            $api->get('/properties/{id}/arrival-steps/{position:[0-9]{1,3}}', [PropertyController::class, 'arrivalStep']);
             $api->post('/sync/guesty', [SyncController::class, 'guesty']);
             // Réservations d'un mois (check-out), réimportées de Guesty : tous les membres.
             $api->post('/sync/reservations', [SyncController::class, 'reservations']);

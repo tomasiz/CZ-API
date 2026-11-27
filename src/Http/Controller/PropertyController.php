@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Casamiza\Http\Controller;
 
 use Casamiza\Domain\Extra\ExtraService;
+use Casamiza\Domain\Property\PropertyArrivalStepService;
 use Casamiza\Domain\Property\PropertyCoverService;
 use Casamiza\Domain\Property\PropertyService;
 use Casamiza\Http\Request\Input;
@@ -19,6 +20,7 @@ final readonly class PropertyController
     public function __construct(
         private PropertyService $properties,
         private PropertyCoverService $covers,
+        private PropertyArrivalStepService $arrivalSteps,
         private ExtraService $extras,
         private JsonResponder $json,
     ) {}
@@ -33,8 +35,24 @@ final readonly class PropertyController
         $row = $this->properties->detail($args['id']);
 
         // Contient des codes d'accès : jamais mis en cache.
-        return $this->json->data($response, PropertyResource::detail($row['property'], $row['ownerName'], $row['ownerActive'], $this->extras->vatRates()))
-            ->withHeader('Cache-Control', 'no-store');
+        return $this->json->data($response, PropertyResource::detail($row['property'], $row['ownerName'], $row['ownerActive'], $this->extras->vatRates()) + [
+            'arrivalStepsCount' => $this->arrivalSteps->count($args['id']),
+        ])->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Photo d'une étape du chemin d'arrivée (tous les rôles), lue en `fetch` avec le jeton de session.
+     *
+     * @param array<string, string> $args
+     */
+    public function arrivalStep(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $response->getBody()->write($this->arrivalSteps->step($args['id'], (int) $args['position']));
+
+        return $response
+            ->withStatus(200)
+            ->withHeader('Content-Type', 'image/webp')
+            ->withHeader('Cache-Control', 'private, max-age=3600');
     }
 
     /**
