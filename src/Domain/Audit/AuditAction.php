@@ -37,6 +37,10 @@ enum AuditAction: string
     case ServiceUpdated = 'service_updated';
     case ServiceDeleted = 'service_deleted';
     case ArrivalStepsImported = 'arrival_steps_imported';
+    case ArrivalStepAdded = 'arrival_step_added';
+    case ArrivalStepReplaced = 'arrival_step_replaced';
+    case ArrivalStepRemoved = 'arrival_step_removed';
+    case ArrivalStepsReordered = 'arrival_steps_reordered';
     case KnowledgeMediaImported = 'knowledge_media_imported';
     case KnowledgeCategoryCreated = 'knowledge_category_created';
     case KnowledgeCategoryUpdated = 'knowledge_category_updated';
@@ -61,6 +65,7 @@ enum AuditAction: string
             self::OwnerStripeKeySet, self::OwnerStripeKeyRemoved, self::IntegrationSaved,
             self::IntegrationRemoved, self::CompanySettingsUpdated, self::PropertyOwnerChanged,
             self::PropertyDisplayNameChanged, self::BeyondFeesImported, self::GuestyCostsImported, self::GuestyCostInvoiceDeleted, self::ServiceCreated, self::ServiceUpdated, self::ServiceDeleted, self::ArrivalStepsImported, self::KnowledgeCategoryCreated, self::KnowledgeCategoryUpdated,
+            self::ArrivalStepAdded, self::ArrivalStepReplaced, self::ArrivalStepRemoved, self::ArrivalStepsReordered,
             self::KnowledgeMediaImported, self::KnowledgeCategoryDeleted, self::PropertyKnowledgeTextUpdated, self::PropertyMediaAdded, self::PropertyMediaRemoved => AuditFamily::Settings,
             self::InvoiceCreated, self::InvoicePaymentUpdated, self::InvoiceEmailed,
             self::InvoicesImported => AuditFamily::Invoices,

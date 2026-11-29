@@ -27,7 +27,7 @@ final class FakeMediaProcessor implements MediaProcessorInterface
         };
     }
 
-    public function image(string $localPath): ProcessedImage
+    public function image(string $localPath, int $maxWidth = 1280): ProcessedImage
     {
         $content = (string) file_get_contents($localPath);
         if (str_starts_with($content, 'BROKEN')) {

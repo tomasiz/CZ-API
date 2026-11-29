@@ -172,6 +172,37 @@ final class GuestArrivalStepsTest extends AuthTestCase
         self::assertSame(Webp::bytes(80), (string) $response->getBody());
     }
 
+    public function testAStepIsRevalidatedSoAnEditedPhotoShowsAtOnce(): void
+    {
+        $token = $this->guestToken('tenant-a', 'res-now');
+
+        $first = $this->get('/v1/guest/arrival-steps/2', $token);
+        self::assertSame('private, no-cache', $first->getHeaderLine('Cache-Control'));
+        $etag = $first->getHeaderLine('ETag');
+        self::assertNotSame('', $etag);
+        self::assertStringContainsString('Authorization', $first->getHeaderLine('Vary'));
+
+        // Photo inchangée : 304 sans corps
+        $same = $this->request($this->app, 'GET', '/v1/guest/arrival-steps/2', ['Origin' => self::ORIGIN_A, 'If-None-Match' => $etag] + $this->bearer($token));
+        self::assertSame(304, $same->getStatusCode());
+        self::assertSame('', (string) $same->getBody());
+
+        // Photo remplacée à la même position : nouvelle empreinte, image complète
+        $this->context->reset();
+        $this->context->set('tenant-a');
+        $content = Webp::bytes(200);
+        $path = $this->mediaStorage->put('tenant-a', $content, 'webp');
+        $rows = $this->propertyMedia->listFor('prop-a', MediaCollection::ArrivalStep);
+        $second = new PropertyMedia($rows[1]->id, 'prop-a', MediaCollection::ArrivalStep, MediaKind::Image, 2, null, $path, 'image/webp', strlen($content), hash('sha256', $content));
+        $this->propertyMedia->replace('prop-a', MediaCollection::ArrivalStep, [$rows[0], $second, $rows[2]]);
+        $this->context->reset();
+
+        $changed = $this->request($this->app, 'GET', '/v1/guest/arrival-steps/2', ['Origin' => self::ORIGIN_A, 'If-None-Match' => $etag] + $this->bearer($token));
+        self::assertSame(200, $changed->getStatusCode());
+        self::assertSame($content, (string) $changed->getBody());
+        self::assertNotSame($etag, $changed->getHeaderLine('ETag'));
+    }
+
     public function testNoStepIsServedBeforeTheWindowOrAfterTheDeparture(): void
     {
         foreach (['res-far', 'res-over'] as $reservation) {

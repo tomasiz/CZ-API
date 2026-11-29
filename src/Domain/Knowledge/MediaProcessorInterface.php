@@ -18,10 +18,11 @@ interface MediaProcessorInterface
     public function kind(string $localPath): ?MediaKind;
 
     /**
+     * @param int $maxWidth largeur maximale en pixels (la photo n'est jamais agrandie)
      * @throws ValidationException champ `file` : `invalid_file`
      * @throws ServiceUnavailableException `media_processing_unavailable`
      */
-    public function image(string $localPath): ProcessedImage;
+    public function image(string $localPath, int $maxWidth = 1280): ProcessedImage;
 
     /**
      * @throws ValidationException champ `file` : `invalid_file`, `video_too_long`

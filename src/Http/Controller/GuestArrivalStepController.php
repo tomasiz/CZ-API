@@ -25,14 +25,21 @@ final readonly class GuestArrivalStepController
         if (!$claims instanceof GuestClaims) {
             throw new UnauthorizedException();
         }
-        $response->getBody()->write($this->steps->step($claims->reservationId, (int) ($args['position'] ?? 0)));
+        $image = $this->steps->step($claims->reservationId, (int) ($args['position'] ?? 0));
 
-        // Réservée au voyageur (cache privé) et courte : la fenêtre d'accès se referme au départ.
-        return $response
-            ->withStatus(200)
-            ->withHeader('Content-Type', 'image/webp')
-            ->withHeader('Cache-Control', 'private, max-age=3600')
+        // Réservée au voyageur (cache privé), revalidée à chaque lecture : une photo modifiée ou réordonnée par l'équipe
+        // se voit tout de suite (même adresse « étape N »), et un 304 évite de retélécharger l'image inchangée.
+        $etag = '"' . sha1($image) . '"';
+        $response = $response
+            ->withHeader('ETag', $etag)
+            ->withHeader('Cache-Control', 'private, no-cache')
             // Même adresse pour toutes les réservations : le jeton désigne le logement (voir GuestPhotoController).
             ->withAddedHeader('Vary', 'Authorization');
+        if ($request->getHeaderLine('If-None-Match') === $etag) {
+            return $response->withStatus(304);
+        }
+        $response->getBody()->write($image);
+
+        return $response->withStatus(200)->withHeader('Content-Type', 'image/webp');
     }
 }

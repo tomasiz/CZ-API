@@ -26,6 +26,7 @@ use Casamiza\Http\Controller\MeController;
 use Casamiza\Http\Controller\OwnerController;
 use Casamiza\Http\Controller\OwnerEmailController;
 use Casamiza\Http\Controller\OwnerStatsController;
+use Casamiza\Http\Controller\PropertyArrivalStepController;
 use Casamiza\Http\Controller\PropertyController;
 use Casamiza\Http\Controller\PropertyKnowledgeController;
 use Casamiza\Http\Controller\ReservationController;
@@ -100,6 +101,14 @@ return static function (App $app): void {
             $api->get('/properties/{id}', [PropertyController::class, 'show']);
             $api->get('/properties/{id}/cover', [PropertyController::class, 'cover']);
             $api->get('/properties/{id}/arrival-steps/{position:[0-9]{1,3}}', [PropertyController::class, 'arrivalStep']);
+
+            // Photos du chemin d'arrivée : lecture et modification par les administrateurs et les gestionnaires.
+            $api->get('/properties/{id}/arrival-steps', [PropertyArrivalStepController::class, 'index']);
+            $api->post('/properties/{id}/arrival-steps', [PropertyArrivalStepController::class, 'add']);
+            $api->put('/properties/{id}/arrival-steps/order', [PropertyArrivalStepController::class, 'reorder']);
+            $api->get('/properties/{id}/arrival-steps/{stepId}/file', [PropertyArrivalStepController::class, 'file']);
+            $api->post('/properties/{id}/arrival-steps/{stepId}/file', [PropertyArrivalStepController::class, 'replacePhoto']);
+            $api->delete('/properties/{id}/arrival-steps/{stepId}', [PropertyArrivalStepController::class, 'remove']);
 
             // Base de connaissance des logements : catégories d'informations, texte interne et médias. Administrateurs et
             // gestionnaires (décidé le 28/11/2026), y compris pour créer et supprimer une catégorie personnalisée.

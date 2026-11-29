@@ -51,7 +51,7 @@ final readonly class FfmpegMediaProcessor implements MediaProcessorInterface
         return $info !== false && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) ? MediaKind::Image : null;
     }
 
-    public function image(string $localPath): ProcessedImage
+    public function image(string $localPath, int $maxWidth = self::IMAGE_WIDTH): ProcessedImage
     {
         $source = $localPath;
         $converted = null;
@@ -75,7 +75,7 @@ final readonly class FfmpegMediaProcessor implements MediaProcessorInterface
                 $image = $this->orient($image, $source);
             }
 
-            return $this->encode($image);
+            return $this->encode($image, $maxWidth);
         } finally {
             if ($converted !== null) {
                 @unlink($converted);
@@ -169,13 +169,13 @@ final readonly class FfmpegMediaProcessor implements MediaProcessorInterface
         }
     }
 
-    /** Réduit à {@see self::IMAGE_WIDTH} px de large au plus (jamais agrandi) et encode en WebP. */
-    private function encode(GdImage $image): ProcessedImage
+    /** Réduit à `$maxWidth` px de large au plus (jamais agrandi) et encode en WebP. */
+    private function encode(GdImage $image, int $maxWidth = self::IMAGE_WIDTH): ProcessedImage
     {
         $width = imagesx($image);
         $height = imagesy($image);
-        if ($width > self::IMAGE_WIDTH) {
-            $scaled = imagescale($image, self::IMAGE_WIDTH, (int) max(1, round($height * self::IMAGE_WIDTH / $width)));
+        if ($width > $maxWidth) {
+            $scaled = imagescale($image, $maxWidth, (int) max(1, round($height * $maxWidth / $width)));
             if (!$scaled instanceof GdImage) {
                 throw new ValidationException(['file' => ['invalid_file']]);
             }
