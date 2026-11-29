@@ -147,6 +147,8 @@ return [
     MediaProcessorInterface::class => static fn(): FfmpegMediaProcessor => new FfmpegMediaProcessor(
         (string) ($_ENV['FFMPEG_BIN'] ?? 'ffmpeg'),
         (string) ($_ENV['FFPROBE_BIN'] ?? 'ffprobe'),
+        '',
+        (string) ($_ENV['HEIF_CONVERT_BIN'] ?? 'heif-convert'),
     ),
     MediaStorageInterface::class => static fn(ContainerInterface $c): FileMediaStorage => new FileMediaStorage($c->get(Settings::class)->projectRoot . '/storage'),
     ReservationRepositoryInterface::class => get(PdoReservationRepository::class),

@@ -14,7 +14,7 @@ use Casamiza\Shared\Exception\ValidationException;
 use GdImage;
 
 /**
- * Photos avec GD (JPEG, PNG, WebP) et `ffmpeg` pour le HEIC ; vidéos avec `ffmpeg` / `ffprobe` (durée, MP4 H.264 réduit,
+ * Photos avec GD (JPEG, PNG, WebP) et `ffmpeg`, à défaut `heif-convert`, pour le HEIC ; vidéos avec `ffmpeg` / `ffprobe` (durée, MP4 H.264 réduit,
  * aperçu). Aucune commande n'est lancée par un shell : les arguments sont passés en tableau, jamais le nom du fichier envoyé.
  */
 final readonly class FfmpegMediaProcessor implements MediaProcessorInterface
@@ -31,6 +31,7 @@ final readonly class FfmpegMediaProcessor implements MediaProcessorInterface
         private string $ffmpeg = 'ffmpeg',
         private string $ffprobe = 'ffprobe',
         private string $tempDirectory = '',
+        private string $heifConvert = 'heif-convert',
     ) {}
 
     public function kind(string $localPath): ?MediaKind
@@ -56,9 +57,8 @@ final readonly class FfmpegMediaProcessor implements MediaProcessorInterface
         $converted = null;
         $info = @getimagesize($localPath);
         if ($info === false) {
-            // HEIC : GD ne le lit pas, ffmpeg le convertit en JPEG d'abord.
-            $converted = $this->temporary('jpg');
-            $this->run([$this->ffmpeg, '-y', '-v', 'error', '-i', $localPath, '-frames:v', '1', $converted], self::IMAGE_TIMEOUT, 'invalid_file');
+            // HEIC : GD ne le lit pas, on le convertit en JPEG d'abord.
+            $converted = $this->heicToJpeg($localPath);
             $source = $converted;
             $info = @getimagesize($source);
         }
@@ -122,6 +122,50 @@ final readonly class FfmpegMediaProcessor implements MediaProcessorInterface
             throw $e;
         } finally {
             @unlink($poster);
+        }
+    }
+
+    /**
+     * Convertit un HEIC en JPEG temporaire. `ffmpeg` d'abord (à partir de la 7.1 il lit les grilles de tuiles des photos
+     * d'iPhone), puis `heif-convert` (libheif) quand `ffmpeg` refuse le fichier ou n'est pas assez récent. Si les deux
+     * échouent, c'est `heif-convert` qui répond : `media_processing_unavailable` s'il manque, `invalid_file` sinon.
+     *
+     * @return non-empty-string
+     */
+    private function heicToJpeg(string $localPath): string
+    {
+        $jpeg = $this->temporary('jpg');
+        try {
+            $this->run([$this->ffmpeg, '-y', '-v', 'error', '-i', $localPath, '-frames:v', '1', $jpeg], self::IMAGE_TIMEOUT, 'invalid_file');
+            if (@getimagesize($jpeg) !== false) {
+                return $jpeg;
+            }
+        } catch (ValidationException|ServiceUnavailableException) {
+            // repli ci-dessous
+        }
+
+        // `heif-convert` écrit `<nom>.jpg`, ou `<nom>-1.jpg`, `<nom>-2.jpg`… quand le fichier contient plusieurs images
+        $base = substr($jpeg, 0, -4);
+        @unlink($jpeg); // heif-convert peut refuser d'écraser un fichier existant
+        try {
+            $this->run([$this->heifConvert, '-q', '90', $localPath, $jpeg], self::IMAGE_TIMEOUT, 'invalid_file');
+            foreach ([$jpeg, $base . '-1.jpg'] as $candidate) {
+                if (is_file($candidate) && filesize($candidate) > 0) {
+                    if ($candidate !== $jpeg) {
+                        rename($candidate, $jpeg);
+                    }
+
+                    return $jpeg;
+                }
+            }
+            throw new ValidationException(['file' => ['invalid_file']]);
+        } catch (\Throwable $e) {
+            @unlink($jpeg);
+            throw $e;
+        } finally {
+            foreach (glob($base . '-*.jpg') ?: [] as $extra) {
+                @unlink($extra);
+            }
         }
     }
 
