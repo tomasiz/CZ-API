@@ -21,11 +21,13 @@ use Casamiza\Http\Controller\GuestyCostController;
 use Casamiza\Http\Controller\HealthController;
 use Casamiza\Http\Controller\IntegrationController;
 use Casamiza\Http\Controller\InvoiceController;
+use Casamiza\Http\Controller\KnowledgeCategoryController;
 use Casamiza\Http\Controller\MeController;
 use Casamiza\Http\Controller\OwnerController;
 use Casamiza\Http\Controller\OwnerEmailController;
 use Casamiza\Http\Controller\OwnerStatsController;
 use Casamiza\Http\Controller\PropertyController;
+use Casamiza\Http\Controller\PropertyKnowledgeController;
 use Casamiza\Http\Controller\ReservationController;
 use Casamiza\Http\Controller\SearchController;
 use Casamiza\Http\Controller\ServiceController;
@@ -98,6 +100,21 @@ return static function (App $app): void {
             $api->get('/properties/{id}', [PropertyController::class, 'show']);
             $api->get('/properties/{id}/cover', [PropertyController::class, 'cover']);
             $api->get('/properties/{id}/arrival-steps/{position:[0-9]{1,3}}', [PropertyController::class, 'arrivalStep']);
+
+            // Base de connaissance des logements : catégories d'informations, texte interne et médias. Administrateurs et
+            // gestionnaires (décidé le 28/11/2026), y compris pour créer et supprimer une catégorie personnalisée.
+            $api->get('/knowledge/categories', [KnowledgeCategoryController::class, 'index']);
+            $api->post('/knowledge/categories', [KnowledgeCategoryController::class, 'create']);
+            $api->put('/knowledge/categories/order', [KnowledgeCategoryController::class, 'reorder']);
+            $api->patch('/knowledge/categories/{id}', [KnowledgeCategoryController::class, 'update']);
+            $api->delete('/knowledge/categories/{id}', [KnowledgeCategoryController::class, 'remove']);
+            $api->get('/properties/{id}/knowledge', [PropertyKnowledgeController::class, 'show']);
+            $api->put('/properties/{id}/knowledge/{categoryId}/text', [PropertyKnowledgeController::class, 'setText']);
+            $api->post('/properties/{id}/knowledge/{categoryId}/media', [PropertyKnowledgeController::class, 'addMedia']);
+            $api->put('/properties/{id}/knowledge/{categoryId}/media-order', [PropertyKnowledgeController::class, 'reorder']);
+            $api->patch('/properties/{id}/knowledge/media/{mediaId}', [PropertyKnowledgeController::class, 'setLabel']);
+            $api->delete('/properties/{id}/knowledge/media/{mediaId}', [PropertyKnowledgeController::class, 'removeMedia']);
+            $api->get('/properties/{id}/knowledge/media/{mediaId}/file', [PropertyKnowledgeController::class, 'file']);
             $api->post('/sync/guesty', [SyncController::class, 'guesty']);
             // Réservations d'un mois (check-out), réimportées de Guesty : tous les membres.
             $api->post('/sync/reservations', [SyncController::class, 'reservations']);

@@ -21,9 +21,35 @@ final class InMemoryMediaStorage implements MediaStorageInterface
         return $path;
     }
 
+    public function putFile(string $tenantId, string $localPath, string $extension): string
+    {
+        return $this->put($tenantId, (string) file_get_contents($localPath), $extension);
+    }
+
     public function read(string $path): ?string
     {
         return $this->files[$path] ?? null;
+    }
+
+    /** @return resource|null */
+    public function open(string $path)
+    {
+        if (!isset($this->files[$path])) {
+            return null;
+        }
+        $stream = fopen('php://temp', 'r+b');
+        if ($stream === false) {
+            return null;
+        }
+        fwrite($stream, $this->files[$path]);
+        rewind($stream);
+
+        return $stream;
+    }
+
+    public function size(string $path): ?int
+    {
+        return isset($this->files[$path]) ? strlen($this->files[$path]) : null;
     }
 
     public function delete(string $path): void

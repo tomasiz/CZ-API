@@ -13,7 +13,25 @@ interface MediaStorageInterface
      */
     public function put(string $tenantId, string $content, string $extension): string;
 
+    /**
+     * Range un fichier local sans le charger en mémoire (vidéos).
+     *
+     * @param non-empty-string $extension
+     * @return non-empty-string
+     */
+    public function putFile(string $tenantId, string $localPath, string $extension): string;
+
     public function read(string $path): ?string;
+
+    /**
+     * Flux de lecture (à fermer par l'appelant) ; nul si le fichier n'existe pas.
+     *
+     * @return resource|null
+     */
+    public function open(string $path);
+
+    /** Taille en octets ; nulle si le fichier n'existe pas. */
+    public function size(string $path): ?int;
 
     public function delete(string $path): void;
 }

@@ -28,6 +28,9 @@ use Casamiza\Domain\Invoice\Document\DocumentRendererInterface;
 use Casamiza\Domain\Invoice\InvoiceFileStorageInterface;
 use Casamiza\Domain\Invoice\InvoiceRepositoryInterface;
 use Casamiza\Domain\Invoice\InvoiceRepositoryInvoicedMonths;
+use Casamiza\Domain\Knowledge\KnowledgeCategoryRepositoryInterface;
+use Casamiza\Domain\Knowledge\MediaProcessorInterface;
+use Casamiza\Domain\Knowledge\PropertyKnowledgeRepositoryInterface;
 use Casamiza\Domain\Mail\MailerInterface;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
@@ -54,6 +57,7 @@ use Casamiza\Infrastructure\Integration\StripeClient;
 use Casamiza\Infrastructure\Mail\MailerSendInvitationNotifier;
 use Casamiza\Infrastructure\Mail\MailerSendMailer;
 use Casamiza\Infrastructure\Mail\MailerSendPasswordResetNotifier;
+use Casamiza\Infrastructure\Media\FfmpegMediaProcessor;
 use Casamiza\Infrastructure\Pdf\PdfDocumentRenderer;
 use Casamiza\Infrastructure\Pdf\PdfFontDirectory;
 use Casamiza\Infrastructure\Persistence\PdoAuditLogRepository;
@@ -67,9 +71,11 @@ use Casamiza\Infrastructure\Persistence\PdoGuestAccessTokenRepository;
 use Casamiza\Infrastructure\Persistence\PdoGuestyCostRepository;
 use Casamiza\Infrastructure\Persistence\PdoIntegrationRepository;
 use Casamiza\Infrastructure\Persistence\PdoInvoiceRepository;
+use Casamiza\Infrastructure\Persistence\PdoKnowledgeCategoryRepository;
 use Casamiza\Infrastructure\Persistence\PdoLoginAttemptRepository;
 use Casamiza\Infrastructure\Persistence\PdoOwnerRepository;
 use Casamiza\Infrastructure\Persistence\PdoOwnerStatsRepository;
+use Casamiza\Infrastructure\Persistence\PdoPropertyKnowledgeRepository;
 use Casamiza\Infrastructure\Persistence\PdoPropertyMediaRepository;
 use Casamiza\Infrastructure\Persistence\PdoPropertyRepository;
 use Casamiza\Infrastructure\Persistence\PdoRefreshTokenRepository;
@@ -135,6 +141,13 @@ return [
     OwnerRepositoryInterface::class => get(PdoOwnerRepository::class),
     PropertyRepositoryInterface::class => get(PdoPropertyRepository::class),
     PropertyMediaRepositoryInterface::class => get(PdoPropertyMediaRepository::class),
+    KnowledgeCategoryRepositoryInterface::class => get(PdoKnowledgeCategoryRepository::class),
+    PropertyKnowledgeRepositoryInterface::class => get(PdoPropertyKnowledgeRepository::class),
+    // `ffmpeg` / `ffprobe` du serveur (HEIC, vidéos) ; chemins surchargeables par FFMPEG_BIN / FFPROBE_BIN.
+    MediaProcessorInterface::class => static fn(): FfmpegMediaProcessor => new FfmpegMediaProcessor(
+        (string) ($_ENV['FFMPEG_BIN'] ?? 'ffmpeg'),
+        (string) ($_ENV['FFPROBE_BIN'] ?? 'ffprobe'),
+    ),
     MediaStorageInterface::class => static fn(ContainerInterface $c): FileMediaStorage => new FileMediaStorage($c->get(Settings::class)->projectRoot . '/storage'),
     ReservationRepositoryInterface::class => get(PdoReservationRepository::class),
     ExtraRepositoryInterface::class => get(PdoExtraRepository::class),

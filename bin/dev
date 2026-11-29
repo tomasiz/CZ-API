@@ -38,7 +38,9 @@ SQL
 cleanup() { trap - INT TERM EXIT; kill 0 2>/dev/null || true; }
 trap cleanup INT TERM EXIT
 
-"$PHP_BIN" -S "127.0.0.1:$API_PORT" -t "$ROOT/public" >/dev/null 2>&1 &
+# Envois de médias : vidéos jusqu'à 200 Mo (base de connaissance) ; la conversion d'une vidéo peut durer plusieurs minutes.
+"$PHP_BIN" -d upload_max_filesize=210M -d post_max_size=215M -d max_execution_time=900 -d memory_limit=256M \
+  -S "127.0.0.1:$API_PORT" -t "$ROOT/public" >/dev/null 2>&1 &
 "$PHP_BIN" -S "127.0.0.1:$PMA_PORT" -t "$PMA_DIR" >/dev/null 2>&1 &
 sleep 1
 

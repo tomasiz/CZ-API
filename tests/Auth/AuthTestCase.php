@@ -24,6 +24,9 @@ use Casamiza\Domain\Integration\IntegrationRepositoryInterface;
 use Casamiza\Domain\Invoice\Document\DocumentRendererInterface;
 use Casamiza\Domain\Invoice\InvoiceFileStorageInterface;
 use Casamiza\Domain\Invoice\InvoiceRepositoryInterface;
+use Casamiza\Domain\Knowledge\KnowledgeCategoryRepositoryInterface;
+use Casamiza\Domain\Knowledge\MediaProcessorInterface;
+use Casamiza\Domain\Knowledge\PropertyKnowledgeRepositoryInterface;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
 use Casamiza\Domain\Property\CoverFetcherInterface;
@@ -52,6 +55,7 @@ use Casamiza\Tests\AppTestCase;
 use Casamiza\Tests\Support\FakeCoverFetcher;
 use Casamiza\Tests\Support\FakeDocumentRenderer;
 use Casamiza\Tests\Support\FakeExchangeRates;
+use Casamiza\Tests\Support\FakeMediaProcessor;
 use Casamiza\Tests\Support\FixedClock;
 use Casamiza\Tests\Support\ImmediateAfterResponse;
 use Casamiza\Tests\Support\ImmediateTransaction;
@@ -70,6 +74,7 @@ use Casamiza\Tests\Support\InMemoryIntegrations;
 use Casamiza\Tests\Support\InMemoryInvitationNotifier;
 use Casamiza\Tests\Support\InMemoryInvoiceFiles;
 use Casamiza\Tests\Support\InMemoryInvoices;
+use Casamiza\Tests\Support\InMemoryKnowledgeCategories;
 use Casamiza\Tests\Support\InMemoryLoginAttempts;
 use Casamiza\Tests\Support\InMemoryLogoStorage;
 use Casamiza\Tests\Support\InMemoryMediaStorage;
@@ -77,6 +82,7 @@ use Casamiza\Tests\Support\InMemoryOwners;
 use Casamiza\Tests\Support\InMemoryOwnerStats;
 use Casamiza\Tests\Support\InMemoryPasswordResetNotifier;
 use Casamiza\Tests\Support\InMemoryProperties;
+use Casamiza\Tests\Support\InMemoryPropertyKnowledge;
 use Casamiza\Tests\Support\InMemoryPropertyMedia;
 use Casamiza\Tests\Support\InMemoryRefreshTokens;
 use Casamiza\Tests\Support\InMemoryReservations;
@@ -132,6 +138,8 @@ abstract class AuthTestCase extends AppTestCase
     protected InMemoryLogoStorage $logos;
     protected InMemoryCoverStorage $covers;
     protected InMemoryPropertyMedia $propertyMedia;
+    protected InMemoryKnowledgeCategories $knowledgeCategories;
+    protected InMemoryPropertyKnowledge $propertyKnowledge;
     protected InMemoryMediaStorage $mediaStorage;
     protected FakeCoverFetcher $coverFetcher;
     protected InMemoryGuestAccessTokens $guestTokens;
@@ -192,6 +200,8 @@ abstract class AuthTestCase extends AppTestCase
         $this->logos = new InMemoryLogoStorage();
         $this->covers = new InMemoryCoverStorage();
         $this->propertyMedia = new InMemoryPropertyMedia($context);
+        $this->knowledgeCategories = new InMemoryKnowledgeCategories($context);
+        $this->propertyKnowledge = new InMemoryPropertyKnowledge($context);
         $this->mediaStorage = new InMemoryMediaStorage();
         $this->coverFetcher = new FakeCoverFetcher();
         $this->guestTokens = new InMemoryGuestAccessTokens();
@@ -249,6 +259,9 @@ abstract class AuthTestCase extends AppTestCase
             LogoStorageInterface::class => $this->logos,
             CoverStorageInterface::class => $this->covers,
             PropertyMediaRepositoryInterface::class => $this->propertyMedia,
+            KnowledgeCategoryRepositoryInterface::class => $this->knowledgeCategories,
+            PropertyKnowledgeRepositoryInterface::class => $this->propertyKnowledge,
+            MediaProcessorInterface::class => new FakeMediaProcessor(),
             MediaStorageInterface::class => $this->mediaStorage,
             CoverFetcherInterface::class => $this->coverFetcher,
             GuestAccessTokenRepositoryInterface::class => $this->guestTokens,
