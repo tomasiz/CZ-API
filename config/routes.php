@@ -12,6 +12,7 @@ use Casamiza\Http\Controller\ExtraController;
 use Casamiza\Http\Controller\GuestArrivalStepController;
 use Casamiza\Http\Controller\GuestBrandingController;
 use Casamiza\Http\Controller\GuestGuideController;
+use Casamiza\Http\Controller\GuestKnowledgeController;
 use Casamiza\Http\Controller\GuestLinkController;
 use Casamiza\Http\Controller\GuestMeController;
 use Casamiza\Http\Controller\GuestPhotoController;
@@ -63,12 +64,17 @@ return static function (App $app): void {
             $guest->get('/branding', [GuestBrandingController::class, 'show']);
             $guest->get('/branding/logo', [GuestBrandingController::class, 'logo']);
             $guest->post('/session', [GuestSessionController::class, 'create']);
+            // Lecture d'une vidéo : l'adresse porte son propre jeton signé (un <video> n'envoie pas d'en-tête Authorization).
+            $guest->get('/media/{token}', [GuestKnowledgeController::class, 'stream']);
 
             $guest->group('', function (RouteCollectorProxy $authenticated): void {
                 $authenticated->get('/me', [GuestMeController::class, 'show']);
                 $authenticated->get('/services', [GuestServicesController::class, 'index']);
                 $authenticated->get('/property-photo', [GuestPhotoController::class, 'show']);
                 $authenticated->get('/guide', [GuestGuideController::class, 'show']);
+                $authenticated->get('/knowledge', [GuestKnowledgeController::class, 'index']);
+                $authenticated->get('/knowledge/media/{mediaId}/file', [GuestKnowledgeController::class, 'file']);
+                $authenticated->post('/knowledge/media/{mediaId}/link', [GuestKnowledgeController::class, 'link']);
                 $authenticated->get('/arrival-steps/{position:[0-9]{1,3}}', [GuestArrivalStepController::class, 'show']);
             })->add(GuestAuthMiddleware::class);
         });

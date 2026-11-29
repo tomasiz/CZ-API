@@ -6,6 +6,7 @@ namespace Casamiza\Infrastructure\Security;
 
 use Casamiza\Domain\Auth\AccessClaims;
 use Casamiza\Domain\Guest\GuestClaims;
+use Casamiza\Domain\Guest\GuestMediaClaims;
 use Casamiza\Domain\User\Role;
 use Casamiza\Domain\User\User;
 use Casamiza\Shared\Exception\UnauthorizedException;
@@ -29,6 +30,12 @@ final readonly class JwtService
 {
     /** Audience des jetons de la guest-app : un jeton de voyageur n'ouvre aucune route d'administration, et inversement. */
     public const GUEST_AUDIENCE = 'casamiza-guest';
+
+    /** Audience des liens de lecture vidéo de la guest-app (un seul média, quelques minutes). */
+    public const GUEST_MEDIA_AUDIENCE = 'casamiza-guest-media';
+
+    /** Durée d'un lien de lecture : une vidéo dure 3 minutes au plus, mais le lecteur redemande des morceaux avec la même adresse. */
+    public const GUEST_MEDIA_TTL_MINUTES = 15;
 
     private Configuration $config;
 
@@ -80,6 +87,46 @@ final readonly class JwtService
             ->getToken($this->config->signer(), $this->config->signingKey());
 
         return new IssuedAccessToken($token->toString(), $minutes * 60);
+    }
+
+    /**
+     * Lien de lecture d'**une** vidéo : un lecteur `<video>` ne peut pas envoyer d'en-tête `Authorization`, l'adresse porte donc
+     * ce jeton signé et de courte durée. Audience distincte : il n'ouvre aucune autre route, et aucun autre jeton n'ouvre celle-là.
+     */
+    public function issueGuestMedia(string $tenantId, string $reservationId, string $mediaId): IssuedAccessToken
+    {
+        if ($reservationId === '' || $mediaId === '') {
+            throw new \InvalidArgumentException('Un lien de lecture désigne une réservation et un média.');
+        }
+        $now = $this->clock->now();
+
+        $token = $this->config->builder()
+            ->issuedBy($this->settings->auth->issuer)
+            ->permittedFor(self::GUEST_MEDIA_AUDIENCE)
+            ->identifiedBy(Uuid::uuid7()->toString())
+            ->issuedAt($now)
+            ->expiresAt($now->modify('+' . self::GUEST_MEDIA_TTL_MINUTES . ' minutes'))
+            ->relatedTo($reservationId)
+            ->withClaim('tid', $tenantId)
+            ->withClaim('mid', $mediaId)
+            ->getToken($this->config->signer(), $this->config->signingKey());
+
+        return new IssuedAccessToken($token->toString(), self::GUEST_MEDIA_TTL_MINUTES * 60);
+    }
+
+    /** @throws UnauthorizedException `invalid_token` ou `token_expired` */
+    public function parseGuestMedia(string $jwt): GuestMediaClaims
+    {
+        $claims = $this->verified($jwt, self::GUEST_MEDIA_AUDIENCE)->claims();
+        $reservationId = $claims->get('sub');
+        $tenantId = $claims->get('tid');
+        $mediaId = $claims->get('mid');
+
+        if (!is_string($reservationId) || $reservationId === '' || !is_string($tenantId) || $tenantId === '' || !is_string($mediaId) || $mediaId === '') {
+            throw new UnauthorizedException('invalid_token');
+        }
+
+        return new GuestMediaClaims($tenantId, $reservationId, $mediaId);
     }
 
     /**

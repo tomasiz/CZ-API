@@ -6,24 +6,20 @@ namespace Casamiza\Http\Controller;
 
 use Casamiza\Domain\Knowledge\MediaLimits;
 use Casamiza\Domain\Knowledge\PropertyKnowledgeService;
-use Casamiza\Domain\Knowledge\StoredMedia;
 use Casamiza\Domain\Service\Locales;
 use Casamiza\Domain\Service\LocalizedText;
 use Casamiza\Http\Request\Input;
 use Casamiza\Http\Resource\KnowledgeResource;
 use Casamiza\Http\Response\JsonResponder;
+use Casamiza\Http\Response\MediaResponder;
 use Casamiza\Shared\Exception\ValidationException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
-use Slim\Psr7\Stream;
 
 /** Base de connaissance d'un logement : administrateurs et gestionnaires. */
 final readonly class PropertyKnowledgeController
 {
-    /** Taille d'un morceau de vidéo servi pour une requête `Range` sans borne de fin. */
-    private const RANGE_CHUNK = 8 * 1024 * 1024;
-
     public function __construct(private PropertyKnowledgeService $knowledge, private JsonResponder $json) {}
 
     /** @param array<string, string> $args */
@@ -132,40 +128,9 @@ final readonly class PropertyKnowledgeController
         $file = $this->knowledge->file($args['id'], $args['mediaId'], $poster);
         $stream = $this->knowledge->open($file);
 
-        $response = $response
-            ->withHeader('Content-Type', $file->mime)
-            ->withHeader('Accept-Ranges', 'bytes')
-            ->withHeader('Cache-Control', 'private, max-age=300')
-            // Même adresse pour tous : le jeton désigne le tenant, le cache du navigateur ne doit pas les mélanger.
+        // Même adresse pour tous : le jeton désigne le tenant, le cache du navigateur ne doit pas les mélanger.
+        return MediaResponder::respond($request, $response, $file, $stream, 'private, max-age=300')
             ->withHeader('Vary', 'Authorization');
-
-        $range = $this->range($request->getHeaderLine('Range'), $file);
-        if ($range === false) {
-            fclose($stream);
-
-            return $response->withStatus(416)->withHeader('Content-Range', 'bytes */' . $file->size);
-        }
-        if ($range === null) {
-            return $response->withStatus(200)->withHeader('Content-Length', (string) $file->size)->withBody(new Stream($stream));
-        }
-
-        [$start, $end] = $range;
-        $length = $end - $start + 1;
-        $slice = fopen('php://temp', 'r+b');
-        if ($slice === false) {
-            fclose($stream);
-
-            return $response->withStatus(416);
-        }
-        stream_copy_to_stream($stream, $slice, $length, $start);
-        fclose($stream);
-        rewind($slice);
-
-        return $response
-            ->withStatus(206)
-            ->withHeader('Content-Range', sprintf('bytes %d-%d/%d', $start, $end, $file->size))
-            ->withHeader('Content-Length', (string) $length)
-            ->withBody(new Stream($slice));
     }
 
     /** Copie le fichier envoyé par morceaux (une vidéo peut peser 200 Mo : jamais en mémoire d'un bloc). */
@@ -185,28 +150,5 @@ final readonly class PropertyKnowledgeController
         } finally {
             fclose($target);
         }
-    }
-
-    /**
-     * @return array{int, int}|false|null `null` sans en-tête `Range`, `false` si la plage est hors du fichier, sinon (début, fin)
-     */
-    private function range(string $header, StoredMedia $file): array|false|null
-    {
-        if ($header === '') {
-            return null;
-        }
-        if (preg_match('/^bytes=(\d*)-(\d*)$/', trim($header), $m) !== 1 || ($m[1] === '' && $m[2] === '')) {
-            return false;
-        }
-        if ($m[1] === '') {
-            // « les N derniers octets »
-            $start = max(0, $file->size - (int) $m[2]);
-            $end = $file->size - 1;
-        } else {
-            $start = (int) $m[1];
-            $end = $m[2] === '' ? min($file->size - 1, $start + self::RANGE_CHUNK - 1) : min((int) $m[2], $file->size - 1);
-        }
-
-        return $start > $end || $start >= $file->size ? false : [$start, $end];
     }
 }
