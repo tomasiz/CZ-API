@@ -206,7 +206,7 @@ final class ReservationCalculatorTest extends TestCase
     {
         $result = $this->calculator->calculate(self::reservation('manual', ['hostServiceFee' => 0.0, 'totalPaymentFees' => 0.0]), 20.0, 80.0);
 
-        self::assertSame(['channel_commission' => 'empty_or_zero_from_guesty', 'payment_fee' => 'empty_or_zero_from_guesty', 'tourist_tax' => 'empty_or_zero_from_guesty'], self::flags($result));
+        self::assertSame(['payment_fee' => 'empty_or_zero_from_guesty', 'tourist_tax' => 'empty_or_zero_from_guesty'], self::flags($result));
     }
 
     public function testStripeFeesFillMissingPaymentFees(): void

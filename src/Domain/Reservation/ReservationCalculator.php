@@ -58,7 +58,7 @@ final readonly class ReservationCalculator
         if ($channelCommission == 0 && $platform === Platform::Abritel) {
             $channelCommission = Rounding::cents(self::ABRITEL_COMMISSION_RATE * ($totalPayout - $tax));
         }
-        if ($channelCommission == 0 && $platform !== Platform::Direct && $platform !== Platform::Website) {
+        if ($channelCommission == 0 && $platform !== Platform::Direct && $platform !== Platform::Website && $platform !== Platform::Manual) {
             $flags[FinancialField::ChannelCommission->value] = FlagReason::EmptyOrZeroFromGuesty;
         }
 

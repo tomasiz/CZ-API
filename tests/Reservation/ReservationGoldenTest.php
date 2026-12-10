@@ -80,6 +80,12 @@ final class ReservationGoldenTest extends TestCase
             }
         }
         ksort($flags);
-        self::assertSame($case['flags'], $flags);
+
+        $expectedFlags = $case['flags'];
+        if (str_starts_with((string) $case['name'], 'manual|')) {
+            // Décidé depuis Facturiza : une commission à 0 est normale pour une réservation manuelle, plus signalée.
+            unset($expectedFlags['channel_commission']);
+        }
+        self::assertSame($expectedFlags, $flags);
     }
 }
