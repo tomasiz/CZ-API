@@ -92,8 +92,13 @@ final readonly class GuestyWebhookReceiver
         }
         $log['reservation_id'] = $reservationId;
 
+        // Le tenant vient de la clé de l'adresse : posé dès que le message est authentique, il figure dans tous les journaux qui suivent.
+        $this->context->set($endpoint->tenantId);
         try {
             $result = $this->process($endpoint, $reservationId, $meta);
+            $this->logger->info('guesty_webhook_processed', $log + $result->toArray());
+
+            return $result;
         } catch (Throwable $e) {
             $this->endpoints->markRejected($endpoint->id, WebhookRejection::ProcessingFailed->value, $this->clock->now());
             $this->logger->error('guesty_webhook_failed', $log + ['reason' => $e instanceof ApiException ? $e->errorCode() : $e::class]);
@@ -102,21 +107,33 @@ final readonly class GuestyWebhookReceiver
         } finally {
             $this->context->reset();
         }
-        $this->logger->info('guesty_webhook_processed', $log + $result->toArray());
+    }
 
-        return $result;
+    /**
+     * Vrai pour l'écho de notre propre écriture de `casamiza_app_url` : seul `customFields` a changé, il n'y a rien à relire.
+     * Guesty ne remplit pas toujours `meta.changedFields` (constaté en prod le 14/12/2026 : le message de notre écriture portait
+     * `subType = CUSTOM_FIELDS_ALTERED` sans qu'on le reconnaisse par `changedFields`) : à défaut de liste, le `subType` décide.
+     * Dès qu'un autre champ figure dans la liste, le message est traité.
+     *
+     * @param array<array-key, mixed> $meta
+     */
+    private static function isCustomFieldsEcho(array $meta): bool
+    {
+        $changed = is_array($meta['changedFields'] ?? null) ? array_values($meta['changedFields']) : [];
+        if ($changed === []) {
+            return ($meta['subType'] ?? null) === 'CUSTOM_FIELDS_ALTERED';
+        }
+
+        return array_filter($changed, is_string(...)) === $changed && array_diff($changed, ['customFields']) === [];
     }
 
     /** @param array<array-key, mixed> $meta */
     private function process(WebhookEndpoint $endpoint, string $guestyId, array $meta): WebhookResult
     {
-        // Notre propre écriture de `casamiza_app_url` : seul `customFields` a changé, il n'y a rien à relire.
-        $changed = is_array($meta['changedFields'] ?? null) ? array_values($meta['changedFields']) : [];
-        if ($changed !== [] && array_filter($changed, is_string(...)) === $changed && array_diff($changed, ['customFields']) === []) {
+        if (self::isCustomFieldsEcho($meta)) {
             return new WebhookResult('ignored_custom_fields_only');
         }
 
-        $this->context->set($endpoint->tenantId);
         $tenant = $this->tenants->find($endpoint->tenantId);
         if ($tenant === null || $tenant->status !== TenantStatus::Active) {
             return new WebhookResult('ignored_tenant_inactive');

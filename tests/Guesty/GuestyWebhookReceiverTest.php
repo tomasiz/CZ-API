@@ -264,6 +264,27 @@ final class GuestyWebhookReceiverTest extends AuthTestCase
         self::assertNull($this->reservations->byGuestyId('tenant-a', self::RESERVATION));
     }
 
+    /** Constaté en prod le 14/12/2026 : l'écho de notre écriture arrive avec `subType` mais sans liste `changedFields`. */
+    public function testTheEchoOfOurWriteIsRecognisedByItsSubTypeWhenThereIsNoChangedFieldsList(): void
+    {
+        $calls = count($this->thirdPartyCalls);
+
+        $result = $this->outcomeOf($this->deliver(self::message(subType: 'CUSTOM_FIELDS_ALTERED')));
+
+        self::assertSame(['outcome' => 'ignored_custom_fields_only', 'link' => 'none'], $result);
+        self::assertCount($calls, $this->thirdPartyCalls);
+    }
+
+    public function testACustomFieldsSubTypeWithAnotherChangedFieldIsStillProcessed(): void
+    {
+        $this->guestyReturns(self::guestyReservation());
+        $this->linkFlow();
+
+        $result = $this->outcomeOf($this->deliver(self::message(subType: 'CUSTOM_FIELDS_ALTERED', changed: ['customFields', 'checkIn'])));
+
+        self::assertSame('reservation_created', $result['outcome']);
+    }
+
     public function testACustomFieldChangeAlongsideAnotherChangeIsProcessed(): void
     {
         $this->guestyReturns(self::guestyReservation());
