@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Casamiza\Tests\Guesty;
 
+use Casamiza\Shared\Settings;
 use Casamiza\Tests\Auth\AuthTestCase;
 use GuzzleHttp\Psr7\Response;
 
-/** En local (sans `API_PUBLIC_URL`), Guesty ne peut pas joindre l'API : l'activation du webhook est refusée avant tout appel. */
+/** En local (`APP_URL` en `http://localhost`, ou absente), Guesty ne peut pas joindre l'API : l'activation du webhook est refusée avant tout appel. */
 final class GuestyWebhookLocalTest extends AuthTestCase
 {
     private const WEBHOOKS = '/v1/settings/integrations/guesty/webhooks';
@@ -47,6 +48,27 @@ final class GuestyWebhookLocalTest extends AuthTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('public_url_unavailable', $this->json($response)['data']['activation']);
+    }
+
+    public function testThePublicAddressComesFromAppUrl(): void
+    {
+        $env = [
+            'CORS_ORIGIN' => 'https://app.casamiza.fr',
+            'DB_HOST' => '127.0.0.1',
+            'DB_NAME' => 'x',
+            'DB_USER' => 'x',
+            'JWT_SECRET' => str_repeat('s', 32),
+            'APP_ENCRYPTION_KEY' => base64_encode(str_repeat('k', 32)),
+        ];
+
+        $prod = Settings::fromEnv($env + ['APP_URL' => 'https://api.casamiza.fr/'], '/tmp');
+        $local = Settings::fromEnv($env + ['APP_URL' => 'http://localhost:8080'], '/tmp');
+        $unset = Settings::fromEnv($env, '/tmp');
+
+        self::assertSame('https://api.casamiza.fr', $prod->publicUrl);
+        self::assertTrue($prod->hasPublicUrl());
+        self::assertFalse($local->hasPublicUrl());
+        self::assertFalse($unset->hasPublicUrl());
     }
 
     public function testWhatCountsAsAPublicAddress(): void

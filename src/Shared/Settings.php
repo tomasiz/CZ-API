@@ -23,7 +23,7 @@ final readonly class Settings
         public string $logLevel,
         public string $projectRoot,
         public GuestSettings $guest = new GuestSettings(),
-        /** Adresse publique de l'API (`https://api.casamiza.fr`), sans `/` final ; vide en local. Sert à bâtir l'adresse des webhooks. */
+        /** Adresse de l'API (`APP_URL`), sans `/` final. Sert à bâtir l'adresse des webhooks ; voir `hasPublicUrl()`. */
         public string $publicUrl = '',
     ) {}
 
@@ -108,7 +108,8 @@ final readonly class Settings
                 linkGraceDays: (int) $get('GUEST_LINK_GRACE_DAYS', '14'),
                 accessTtlMinutes: self::positiveInt($get('GUEST_ACCESS_TTL_MINUTES', '15'), 'GUEST_ACCESS_TTL_MINUTES'),
             ),
-            publicUrl: rtrim((string) ($env['API_PUBLIC_URL'] ?? ''), '/'),
+            // APP_URL est l'adresse de l'API (`https://api.casamiza.fr` en production, `http://localhost:8080` en local).
+            publicUrl: rtrim((string) ($env['APP_URL'] ?? ''), '/'),
         );
     }
 

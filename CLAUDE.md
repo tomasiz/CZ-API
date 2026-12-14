@@ -146,7 +146,7 @@ vert de l'utilisateur entre les phases.
 
 - Config dans `.env` (copie de `.env.example`) : `APP_ENV`, `CORS_ORIGIN`, `DB_*`, `JWT_SECRET` (≥ 32 caractères),
   `GUEST_URL_TEMPLATE` (adresse d'un tenant dans la guest-app, `{slug}` obligatoire ; **dev : `http://{slug}.localhost:5174`**), `GUEST_LINK_GRACE_DAYS`, `GUEST_ACCESS_TTL_MINUTES`,
-  `API_PUBLIC_URL` (adresse publique de l'API pour les webhooks Guesty : HTTPS, port 443 ; **vide en local**, ce qui refuse l'activation du webhook ; prod : `https://api.casamiza.fr`),
+  `APP_URL` (adresse de l'API : émetteur des JWT **et** base de l'adresse des webhooks Guesty, qui exige du HTTPS public sur le port 443 ; en local `http://localhost:8080` refuse donc l'activation du webhook ; prod : `https://api.casamiza.fr`, sans `/` final ni chemin),
   `ACCESS_TTL_MINUTES`, `REFRESH_TTL_DAYS`, `SESSION_MAX_DAYS`, `COOKIE_SAMESITE` (`none` en dev, `strict` en
   production sur le même domaine) et `COOKIE_SECURE`. L'application refuse de démarrer si une valeur est invalide.
 - Production : CloudPanel (nginx + PHP-FPM 8.4), *root directory* = `public/`, `.env` et `storage/` hors webroot,
