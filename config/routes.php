@@ -19,6 +19,8 @@ use Casamiza\Http\Controller\GuestPhotoController;
 use Casamiza\Http\Controller\GuestServicesController;
 use Casamiza\Http\Controller\GuestSessionController;
 use Casamiza\Http\Controller\GuestyCostController;
+use Casamiza\Http\Controller\GuestySettingsController;
+use Casamiza\Http\Controller\GuestyWebhookController;
 use Casamiza\Http\Controller\HealthController;
 use Casamiza\Http\Controller\IntegrationController;
 use Casamiza\Http\Controller\InvoiceController;
@@ -57,6 +59,9 @@ return static function (App $app): void {
             $auth->post('/forgot-password', [AuthController::class, 'forgotPassword']);
             $auth->post('/reset-password', [AuthController::class, 'resetPassword']);
         })->add(CsrfOriginMiddleware::class);
+
+        // Webhooks Guesty : public, authentifié par la clé de l'adresse et la signature Svix (voir GuestyWebhookReceiver).
+        $v1->post('/webhooks/guesty/{key}', [GuestyWebhookController::class, 'receive']);
 
         // Guest-app (voyageurs) : jeton Bearer d'audience `casamiza-guest`, pas de cookie, CORS propre (adresse d'un tenant).
         // Le tenant d'une session vient du jeton du lien ; l'habillage public est lu par le slug de l'adresse.
@@ -218,6 +223,11 @@ return static function (App $app): void {
             // Services tiers (Guesty…) : administrateurs seulement, les secrets ne sont jamais renvoyés.
             $api->group('/settings/integrations', function (RouteCollectorProxy $integrations): void {
                 $integrations->get('', [IntegrationController::class, 'index']);
+                // Lecture en direct du compte Guesty (panneau de réglages).
+                $integrations->get('/guesty/webhooks', [GuestySettingsController::class, 'webhooks']);
+                $integrations->post('/guesty/webhooks', [GuestySettingsController::class, 'activateWebhook']);
+                $integrations->delete('/guesty/webhooks/{id}', [GuestySettingsController::class, 'deactivateWebhook']);
+                $integrations->get('/guesty/custom-fields', [GuestySettingsController::class, 'customFields']);
                 $integrations->put('/{provider}', [IntegrationController::class, 'save']);
                 $integrations->post('/{provider}/check', [IntegrationController::class, 'check']);
                 $integrations->delete('/{provider}', [IntegrationController::class, 'remove']);

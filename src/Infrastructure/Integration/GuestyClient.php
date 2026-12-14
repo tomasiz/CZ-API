@@ -4,20 +4,27 @@ declare(strict_types=1);
 
 namespace Casamiza\Infrastructure\Integration;
 
+use Casamiza\Domain\Guesty\GuestyAccountInterface;
+use Casamiza\Domain\Guesty\GuestyCustomField;
 use Casamiza\Domain\Guesty\GuestyDirectoryInterface;
+use Casamiza\Domain\Guesty\GuestyLinkPublisherInterface;
 use Casamiza\Domain\Guesty\GuestyListing;
 use Casamiza\Domain\Guesty\GuestyOwner;
 use Casamiza\Domain\Guesty\GuestyReservation;
 use Casamiza\Domain\Guesty\GuestyReservationsInterface;
+use Casamiza\Domain\Guesty\GuestyWebhook;
+use Casamiza\Domain\Guesty\LinkPublication;
 use Casamiza\Domain\Integration\CheckFailure;
 use Casamiza\Domain\Integration\IntegrationService;
 use Casamiza\Domain\Integration\Provider;
 use Casamiza\Domain\Owner\OwnerType;
 use Casamiza\Domain\Property\PropertyAccess;
 use Casamiza\Domain\Property\PropertyGuide;
+use Casamiza\Shared\Exception\UnprocessableException;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Lecture des propriétaires et des logements de Guesty (Open API). Le jeton vient d'IntegrationService (cache chiffré,
@@ -29,7 +36,7 @@ use Psr\Http\Message\ResponseInterface;
  *
  * @see https://open-api-docs.guesty.com/reference/ownersopenapicontroller_getall
  */
-final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyReservationsInterface
+final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyReservationsInterface, GuestyAccountInterface, GuestyLinkPublisherInterface
 {
     private const PAGE_SIZE = 100;
 
@@ -58,6 +65,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     public function __construct(
         private ClientInterface $http,
         private IntegrationService $integrations,
+        private LoggerInterface $logger,
     ) {}
 
     public function owners(): array
@@ -336,6 +344,189 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     private static function amount(mixed $value): float
     {
         return is_numeric($value) ? round((float) $value, 2) : 0.0;
+    }
+
+    /** @see https://open-api-docs.guesty.com/reference/accountswebhooklist */
+    public function webhooks(): array
+    {
+        $body = $this->getJson($this->session(), '/v1/webhooks');
+        // Un tableau d'abonnements ; par prudence, on accepte aussi une enveloppe `{results: […]}`.
+        $rows = array_is_list($body) ? $body : self::map($body['results'] ?? null);
+
+        $webhooks = [];
+        foreach (self::rows($rows) as $row) {
+            $webhooks[] = new GuestyWebhook(
+                self::string($row['_id'] ?? null),
+                self::string($row['url'] ?? null),
+                array_values(array_filter(self::map($row['events'] ?? null), is_string(...))),
+            );
+        }
+
+        return $webhooks;
+    }
+
+    /** @see https://open-api-docs.guesty.com/reference/accountswebhookcreate */
+    public function createWebhook(string $url, array $events): GuestyWebhook
+    {
+        $body = $this->sendJson('POST', '/v1/webhooks', ['url' => $url, 'events' => $events]);
+        $id = self::string($body['_id'] ?? null);
+        if ($id === '') {
+            $this->logger->warning('guesty_webhook_create_unrecognized', ['fields' => array_keys($body)]);
+
+            throw CheckFailure::Unreachable->toException();
+        }
+
+        return new GuestyWebhook($id, self::string($body['url'] ?? $url), array_values(array_filter(self::map($body['events'] ?? $events), is_string(...))));
+    }
+
+    /** @see https://open-api-docs.guesty.com/reference/accountswebhookdelete */
+    public function deleteWebhook(string $id): void
+    {
+        $this->sendJson('DELETE', '/v1/webhooks/' . rawurlencode($id));
+    }
+
+    /** @see https://open-api-docs.guesty.com/reference/svixsecretapicontroller_getsecret */
+    public function webhookSecret(string $url): ?string
+    {
+        $body = $this->sendJson('GET', '/v1/webhooks-v2/secret', null, ['url' => $url]);
+
+        // Le champ de la réponse n'est pas documenté : on accepte les noms probables, puis toute valeur qui ressemble à un secret Svix.
+        $candidates = [$body['secret'] ?? null, $body['signingSecret'] ?? null, $body['signing_secret'] ?? null, $body['key'] ?? null];
+        $data = $body['data'] ?? null;
+        if (is_array($data)) {
+            array_push($candidates, $data['secret'] ?? null, $data['key'] ?? null);
+        }
+        array_push($candidates, ...array_values($body));
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && str_starts_with($candidate, 'whsec_') && strlen($candidate) > 12) {
+                return $candidate;
+            }
+        }
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && $candidate !== '') {
+                // Sans préfixe `whsec_` : on le garde tel quel, c'est probablement la partie base64 du secret.
+                $this->logger->warning('guesty_webhook_secret_without_prefix', ['fields' => array_keys($body)]);
+
+                return $candidate;
+            }
+        }
+        // Seulement les NOMS des champs : jamais de valeur dans les journaux.
+        $this->logger->warning('guesty_webhook_secret_unrecognized', ['fields' => array_keys($body)]);
+
+        return null;
+    }
+
+    /**
+     * @see https://open-api-docs.guesty.com/reference/reservationsopenapicontroller_updatereservationcustomfields
+     */
+    public function publishGuestAppUrl(string $guestyReservationId, string $url): LinkPublication
+    {
+        $session = $this->session();
+
+        // Le champ se retrouve par son nom (l'identifiant est propre au compte), sur l'objet « reservation » seulement.
+        $fieldId = null;
+        foreach (self::rows($this->sendJson('GET', '/v1/accounts/me/custom-fields', session: $session)) as $field) {
+            $names = [self::string($field['key'] ?? null), self::string($field['displayName'] ?? null)];
+            if (($field['object'] ?? null) === 'reservation' && in_array('casamiza_app_url', array_map('strtolower', $names), true)) {
+                $fieldId = self::string($field['fieldId'] ?? null);
+                break;
+            }
+        }
+        if ($fieldId === null || $fieldId === '') {
+            return LinkPublication::FieldMissing;
+        }
+
+        $path = '/v1/reservations-v3/' . rawurlencode($guestyReservationId) . '/custom-fields';
+        $current = $this->sendJson('GET', $path, session: $session);
+        foreach (self::rows(self::map($current['customFields'] ?? null)) as $value) {
+            if (($value['fieldId'] ?? null) === $fieldId && ($value['value'] ?? null) === $url) {
+                return LinkPublication::Unchanged;
+            }
+        }
+
+        $this->sendJson('PUT', $path, ['customFields' => [['fieldId' => $fieldId, 'value' => $url]]], session: $session);
+
+        return LinkPublication::Written;
+    }
+
+    /**
+     * Appel authentifié avec corps JSON facultatif ; un 401 renouvelle le jeton une fois. Un corps de réponse vide (204) donne `[]`.
+     *
+     * @param array<string, mixed>|null $json
+     * @param array<string, string> $query
+     * @return array<array-key, mixed>
+     * @throws \Casamiza\Shared\Exception\ApiException
+     */
+    private function sendJson(string $method, string $path, ?array $json = null, array $query = [], ?GuestySession $session = null): array
+    {
+        $session ??= $this->session();
+        $response = $this->sendOnce($method, $path, $json, $query, $session->token);
+        if ($response->getStatusCode() === 401 && !$session->renewed) {
+            $session->token = $this->integrations->accessToken(Provider::Guesty->value, renew: true);
+            $session->renewed = true;
+            $response = $this->sendOnce($method, $path, $json, $query, $session->token);
+        }
+
+        $status = $response->getStatusCode();
+        if ($status < 200 || $status >= 300) {
+            $this->logger->warning('guesty_request_failed', ['method' => $method, 'path' => preg_replace('#/[0-9a-f]{24}$#', '/{id}', $path), 'status' => $status]);
+
+            throw match ($status) {
+                401 => CheckFailure::InvalidCredentials->toException(),
+                403 => CheckFailure::Forbidden->toException(),
+                429 => CheckFailure::RateLimited->toException(),
+                400, 422 => new UnprocessableException('webhook_rejected'),
+                default => CheckFailure::Unreachable->toException(),
+            };
+        }
+        $decoded = json_decode((string) $response->getBody(), true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @param array<string, mixed>|null $json
+     * @param array<string, string> $query
+     */
+    private function sendOnce(string $method, string $path, ?array $json, array $query, string $token): ResponseInterface
+    {
+        $options = [
+            'query' => $query,
+            'headers' => ['Authorization' => 'Bearer ' . $token, 'Accept' => 'application/json'],
+            'http_errors' => false,
+            'timeout' => 30,
+        ];
+        if ($json !== null) {
+            $options['json'] = $json;
+        }
+        try {
+            return $this->http->request($method, GuestyProvider::BASE_URI . $path, $options);
+        } catch (GuzzleException) {
+            throw CheckFailure::Unreachable->toException();
+        }
+    }
+
+    /** @see https://open-api-docs.guesty.com/reference/accountscustomfieldlist */
+    public function customFields(): array
+    {
+        $body = $this->getJson($this->session(), '/v1/accounts/me/custom-fields');
+
+        $fields = [];
+        foreach (self::rows($body) as $row) {
+            $fieldId = self::string($row['fieldId'] ?? null);
+            if ($fieldId === '') {
+                continue;
+            }
+            $fields[] = new GuestyCustomField(
+                $fieldId,
+                self::string($row['key'] ?? null),
+                self::string($row['displayName'] ?? null),
+                self::string($row['object'] ?? null),
+                self::string($row['type'] ?? null),
+            );
+        }
+
+        return $fields;
     }
 
     /**

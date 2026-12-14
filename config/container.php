@@ -20,7 +20,9 @@ use Casamiza\Domain\Cost\GuestyCostRepositoryInterface;
 use Casamiza\Domain\Dashboard\DashboardRepositoryInterface;
 use Casamiza\Domain\Extra\ExtraRepositoryInterface;
 use Casamiza\Domain\Guest\GuestAccessTokenRepositoryInterface;
+use Casamiza\Domain\Guesty\GuestyAccountInterface;
 use Casamiza\Domain\Guesty\GuestyDirectoryInterface;
+use Casamiza\Domain\Guesty\GuestyLinkPublisherInterface;
 use Casamiza\Domain\Guesty\GuestyReservationsInterface;
 use Casamiza\Domain\Integration\IntegrationRepositoryInterface;
 use Casamiza\Domain\Integration\ProviderRegistry;
@@ -48,6 +50,7 @@ use Casamiza\Domain\Team\InvitationNotifierInterface;
 use Casamiza\Domain\Team\UserTokenRepositoryInterface;
 use Casamiza\Domain\Tenant\TenantRepositoryInterface;
 use Casamiza\Domain\User\UserRepositoryInterface;
+use Casamiza\Domain\Webhook\WebhookEndpointRepositoryInterface;
 use Casamiza\Infrastructure\Integration\FrankfurterExchangeRates;
 use Casamiza\Infrastructure\Integration\GuestyClient;
 use Casamiza\Infrastructure\Integration\GuestyCoverFetcher;
@@ -86,6 +89,7 @@ use Casamiza\Infrastructure\Persistence\PdoTenantRepository;
 use Casamiza\Infrastructure\Persistence\PdoTransaction;
 use Casamiza\Infrastructure\Persistence\PdoUserRepository;
 use Casamiza\Infrastructure\Persistence\PdoUserTokenRepository;
+use Casamiza\Infrastructure\Persistence\PdoWebhookEndpointRepository;
 use Casamiza\Infrastructure\Security\Encryptor;
 use Casamiza\Infrastructure\Storage\FileBeyondStorage;
 use Casamiza\Infrastructure\Storage\FileCoverStorage;
@@ -126,6 +130,7 @@ return [
     LoginAttemptRepositoryInterface::class => get(PdoLoginAttemptRepository::class),
     TenantRepositoryInterface::class => get(PdoTenantRepository::class),
     GuestAccessTokenRepositoryInterface::class => get(PdoGuestAccessTokenRepository::class),
+    WebhookEndpointRepositoryInterface::class => get(PdoWebhookEndpointRepository::class),
     ServiceRepositoryInterface::class => get(PdoServiceRepository::class),
     UserRepositoryInterface::class => get(PdoUserRepository::class),
     UserTokenRepositoryInterface::class => get(PdoUserTokenRepository::class),
@@ -137,6 +142,8 @@ return [
     IntegrationRepositoryInterface::class => get(PdoIntegrationRepository::class),
     GuestyDirectoryInterface::class => get(GuestyClient::class),
     GuestyReservationsInterface::class => get(GuestyClient::class),
+    GuestyAccountInterface::class => get(GuestyClient::class),
+    GuestyLinkPublisherInterface::class => get(GuestyClient::class),
     StripeFeesGatewayInterface::class => get(StripeClient::class),
     OwnerRepositoryInterface::class => get(PdoOwnerRepository::class),
     PropertyRepositoryInterface::class => get(PdoPropertyRepository::class),

@@ -70,7 +70,7 @@ Routing. Slim exécute le dernier `add()` en premier.
 **Multi-tenant (critique)**
 - Le `tenant_id` vient **uniquement du JWT** (`TenantContext`), jamais d'un paramètre, d'un en-tête ni du body.
 - Tout repository métier **étend `BaseRepository`** (seules exceptions, avant authentification : `PdoAuthUserRepository`,
-  `PdoRefreshTokenRepository`, `PdoLoginAttemptRepository`, `PdoUserTokenRepository`, `PdoTenantRepository`, `PdoGuestAccessTokenRepository` (jeton de la guest-app cherché par hash avant que le tenant ne soit connu), et `PdoAuditLogRepository` (écriture avec tenant explicite, lecture bornée), tous à requêtes
+  `PdoRefreshTokenRepository`, `PdoLoginAttemptRepository`, `PdoUserTokenRepository`, `PdoTenantRepository`, `PdoGuestAccessTokenRepository` (jeton de la guest-app cherché par hash avant que le tenant ne soit connu), `PdoWebhookEndpointRepository` (abonnement webhook cherché par le hash de la clé de l'adresse avant que le tenant ne soit connu), et `PdoAuditLogRepository` (écriture avec tenant explicite, lecture bornée), tous à requêtes
   explicitement bornées) et n'écrit aucun SQL hors de ses méthodes : c'est elle qui impose
   `tenant_id = :tid`. Pas de SQL métier dans les services ni les contrôleurs.
 - Toute nouvelle table métier : `tenant_id` + index `(tenant_id, …)` + clés étrangères **composites** quand elle
@@ -146,6 +146,7 @@ vert de l'utilisateur entre les phases.
 
 - Config dans `.env` (copie de `.env.example`) : `APP_ENV`, `CORS_ORIGIN`, `DB_*`, `JWT_SECRET` (≥ 32 caractères),
   `GUEST_URL_TEMPLATE` (adresse d'un tenant dans la guest-app, `{slug}` obligatoire ; **dev : `http://{slug}.localhost:5174`**), `GUEST_LINK_GRACE_DAYS`, `GUEST_ACCESS_TTL_MINUTES`,
+  `API_PUBLIC_URL` (adresse publique de l'API pour les webhooks Guesty : HTTPS, port 443 ; **vide en local**, ce qui refuse l'activation du webhook ; prod : `https://api.casamiza.fr`),
   `ACCESS_TTL_MINUTES`, `REFRESH_TTL_DAYS`, `SESSION_MAX_DAYS`, `COOKIE_SAMESITE` (`none` en dev, `strict` en
   production sur le même domaine) et `COOKIE_SECURE`. L'application refuse de démarrer si une valeur est invalide.
 - Production : CloudPanel (nginx + PHP-FPM 8.4), *root directory* = `public/`, `.env` et `storage/` hors webroot,

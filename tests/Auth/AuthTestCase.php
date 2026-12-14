@@ -45,6 +45,7 @@ use Casamiza\Domain\Tenant\TenantRepositoryInterface;
 use Casamiza\Domain\User\Role;
 use Casamiza\Domain\User\User;
 use Casamiza\Domain\User\UserRepositoryInterface;
+use Casamiza\Domain\Webhook\WebhookEndpointRepositoryInterface;
 use Casamiza\Infrastructure\Persistence\Database;
 use Casamiza\Infrastructure\Security\PasswordHasher;
 use Casamiza\Kernel;
@@ -91,6 +92,7 @@ use Casamiza\Tests\Support\InMemoryStatements;
 use Casamiza\Tests\Support\InMemoryTenants;
 use Casamiza\Tests\Support\InMemoryUsers;
 use Casamiza\Tests\Support\InMemoryUserTokens;
+use Casamiza\Tests\Support\InMemoryWebhookEndpoints;
 use Casamiza\Tests\Support\InvoicedMonths;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
@@ -143,6 +145,7 @@ abstract class AuthTestCase extends AppTestCase
     protected InMemoryMediaStorage $mediaStorage;
     protected FakeCoverFetcher $coverFetcher;
     protected InMemoryGuestAccessTokens $guestTokens;
+    protected InMemoryWebhookEndpoints $webhookEndpoints;
     protected InMemoryServices $services;
     protected FakeDocumentRenderer $renderer;
     protected TenantContext $context;
@@ -205,6 +208,7 @@ abstract class AuthTestCase extends AppTestCase
         $this->mediaStorage = new InMemoryMediaStorage();
         $this->coverFetcher = new FakeCoverFetcher();
         $this->guestTokens = new InMemoryGuestAccessTokens();
+        $this->webhookEndpoints = new InMemoryWebhookEndpoints();
         $this->services = new InMemoryServices($context);
         $this->renderer = new FakeDocumentRenderer();
         $this->thirdParty = new MockHandler();
@@ -265,6 +269,7 @@ abstract class AuthTestCase extends AppTestCase
             MediaStorageInterface::class => $this->mediaStorage,
             CoverFetcherInterface::class => $this->coverFetcher,
             GuestAccessTokenRepositoryInterface::class => $this->guestTokens,
+            WebhookEndpointRepositoryInterface::class => $this->webhookEndpoints,
             ServiceRepositoryInterface::class => $this->services,
             DocumentRendererInterface::class => $this->renderer,
             ClientInterface::class => new Client(['handler' => $stack]),

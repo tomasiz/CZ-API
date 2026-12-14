@@ -23,7 +23,24 @@ final readonly class Settings
         public string $logLevel,
         public string $projectRoot,
         public GuestSettings $guest = new GuestSettings(),
+        /** Adresse publique de l'API (`https://api.casamiza.fr`), sans `/` final ; vide en local. Sert à bâtir l'adresse des webhooks. */
+        public string $publicUrl = '',
     ) {}
+
+    /** Adresse que Guesty peut joindre : HTTPS, hôte public (ni `localhost`, ni adresse IP privée), sans chemin. */
+    public function hasPublicUrl(): bool
+    {
+        $parts = parse_url($this->publicUrl);
+        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
+        if ($host === '' || ($parts['scheme'] ?? '') !== 'https' || isset($parts['query']) || (($parts['path'] ?? '') !== '')) {
+            return false;
+        }
+        if ($host === 'localhost' || str_ends_with($host, '.localhost') || str_ends_with($host, '.local') || !str_contains($host, '.')) {
+            return false;
+        }
+
+        return filter_var($host, FILTER_VALIDATE_IP) === false || filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
 
     /** @param array<string, mixed> $env */
     public static function fromEnv(array $env, string $projectRoot): self
@@ -91,6 +108,7 @@ final readonly class Settings
                 linkGraceDays: (int) $get('GUEST_LINK_GRACE_DAYS', '14'),
                 accessTtlMinutes: self::positiveInt($get('GUEST_ACCESS_TTL_MINUTES', '15'), 'GUEST_ACCESS_TTL_MINUTES'),
             ),
+            publicUrl: rtrim((string) ($env['API_PUBLIC_URL'] ?? ''), '/'),
         );
     }
 

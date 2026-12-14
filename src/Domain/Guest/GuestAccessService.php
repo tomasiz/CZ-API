@@ -56,6 +56,12 @@ final readonly class GuestAccessService
         return $this->link($reservationId, false);
     }
 
+    /** Révoque le lien actif de la réservation du tenant courant (réservation annulée). Vrai si un lien actif existait. */
+    public function revokeFor(string $reservationId): bool
+    {
+        return $this->tokens->revoke($this->context->id(), $reservationId, $this->clock->now()) > 0;
+    }
+
     /** Révoque le lien actif et en émet un nouveau (lien compromis, ou envoyé par erreur). Même règles que `linkFor`. */
     public function regenerate(string $reservationId): GuestLink
     {
