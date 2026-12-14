@@ -275,6 +275,54 @@ final class GuestyWebhookReceiverTest extends AuthTestCase
         self::assertCount($calls, $this->thirdPartyCalls);
     }
 
+    /**
+     * Guesty ne documente pas la forme de `changedFields` : liste de noms, objet dont les clés sont les noms, ou liste d'objets.
+     * L'écho de notre écriture est reconnu dans toutes ces formes, tant que `customFields` est seul.
+     */
+    public function testTheEchoIsRecognisedWhateverTheShapeOfChangedFields(): void
+    {
+        $shapes = [
+            'objet nom → détail' => ['customFields' => ['from' => [], 'to' => ['x']]],
+            'liste d\'objets' => [['field' => 'customFields', 'from' => 1, 'to' => 2]],
+            'sous-champ' => ['customFields.6b0857276f083800148d2d86'],
+        ];
+        foreach ($shapes as $label => $changed) {
+            $calls = count($this->thirdPartyCalls);
+            $body = [
+                'event' => 'reservation.updated.v2',
+                'data' => ['reservationId' => self::RESERVATION],
+                'meta' => ['subType' => 'CUSTOM_FIELDS_ALTERED', 'changedFields' => $changed],
+            ];
+
+            $result = $this->outcomeOf($this->deliver($body));
+
+            self::assertSame('ignored_custom_fields_only', $result['outcome'], $label);
+            self::assertCount($calls, $this->thirdPartyCalls, $label);
+        }
+    }
+
+    public function testAnotherFieldInAnyShapeMakesTheMessageProcessed(): void
+    {
+        $shapes = [
+            'objet' => ['customFields' => [], 'checkOut' => []],
+            'liste d\'objets' => [['field' => 'customFields'], ['field' => 'checkOut']],
+            'élément illisible' => ['customFields', 12],
+        ];
+        foreach ($shapes as $label => $changed) {
+            $this->guestyReturns(self::guestyReservation('reserved'));
+            $body = [
+                'event' => 'reservation.updated.v2',
+                'data' => ['reservationId' => self::RESERVATION],
+                'meta' => ['subType' => 'CUSTOM_FIELDS_ALTERED', 'changedFields' => $changed],
+            ];
+
+            $result = $this->outcomeOf($this->deliver($body));
+
+            // Relu chez Guesty (pas confirmé et inconnu : ignoré à ce stade, mais bien traité).
+            self::assertSame('ignored_not_confirmed', $result['outcome'], $label);
+        }
+    }
+
     public function testACustomFieldsSubTypeWithAnotherChangedFieldIsStillProcessed(): void
     {
         $this->guestyReturns(self::guestyReservation());

@@ -81,6 +81,14 @@ final readonly class GuestyWebhookReceiver
         $log += [
             'event' => is_array($payload) ? self::token($payload['event'] ?? null, 64) : null,
             'sub_type' => self::token($meta['subType'] ?? null, 64),
+            // Noms des champs modifiés (jamais de valeur) : sert à régler la reconnaissance de l'écho de notre écriture.
+            'changed_fields' => self::changedFieldNames($meta['changedFields'] ?? null),
+            'changed_fields_format' => match (true) {
+                !array_key_exists('changedFields', $meta) => null,
+                !is_array($meta['changedFields']) => gettype($meta['changedFields']),
+                array_is_list($meta['changedFields']) => 'list',
+                default => 'map',
+            },
         ];
         // Un identifiant Guesty est un ObjectId (24 caractères hexadécimaux) ; autre chose n'est pas un message de réservation.
         if (!is_string($reservationId) || preg_match('/^[0-9a-f]{24}$/i', $reservationId) !== 1) {
@@ -119,12 +127,54 @@ final readonly class GuestyWebhookReceiver
      */
     private static function isCustomFieldsEcho(array $meta): bool
     {
-        $changed = is_array($meta['changedFields'] ?? null) ? array_values($meta['changedFields']) : [];
-        if ($changed === []) {
+        $names = self::changedFieldNames($meta['changedFields'] ?? null);
+        if ($names === []) {
             return ($meta['subType'] ?? null) === 'CUSTOM_FIELDS_ALTERED';
         }
 
-        return array_filter($changed, is_string(...)) === $changed && array_diff($changed, ['customFields']) === [];
+        // Tout nom qui n'est pas « customFields » (ou un de ses sous-champs) fait traiter le message, y compris un nom illisible.
+        foreach ($names as $name) {
+            if ($name !== 'customFields' && !str_starts_with($name, 'customFields.')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Noms des champs modifiés, quelle que soit la forme choisie par Guesty : liste de noms, liste d'objets (`field`, `name` ou
+     * `path`) ou objet dont les clés sont les noms. Ce qui n'est pas lisible devient `(type)` ; 20 noms au plus.
+     *
+     * @return list<string>
+     */
+    private static function changedFieldNames(mixed $changed): array
+    {
+        if (!is_array($changed)) {
+            return [];
+        }
+        $names = [];
+        foreach ($changed as $key => $item) {
+            if (!array_is_list($changed)) {
+                $name = (string) $key;
+            } elseif (is_string($item)) {
+                $name = $item;
+            } elseif (is_array($item)) {
+                $name = null;
+                foreach (['field', 'name', 'path'] as $candidate) {
+                    if (is_string($item[$candidate] ?? null)) {
+                        $name = $item[$candidate];
+                        break;
+                    }
+                }
+                $name ??= '(array)';
+            } else {
+                $name = '(' . gettype($item) . ')';
+            }
+            $names[] = self::token($name, 64) ?? '(illisible)';
+        }
+
+        return array_slice($names, 0, 20);
     }
 
     /** @param array<array-key, mixed> $meta */
