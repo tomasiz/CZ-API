@@ -36,6 +36,9 @@ use Throwable;
  */
 final readonly class GuestyWebhookReceiver
 {
+    /** Noms, dans `meta.changedFields`, des champs personnalisés d'une réservation (`legacyCustomFields` : constaté en prod). */
+    private const CUSTOM_FIELD_NAMES = ['customFields', 'legacyCustomFields'];
+
     public function __construct(
         private WebhookEndpointRepositoryInterface $endpoints,
         private SvixSignatureVerifier $verifier,
@@ -132,9 +135,10 @@ final readonly class GuestyWebhookReceiver
             return ($meta['subType'] ?? null) === 'CUSTOM_FIELDS_ALTERED';
         }
 
-        // Tout nom qui n'est pas « customFields » (ou un de ses sous-champs) fait traiter le message, y compris un nom illisible.
+        // Constaté en prod le 14/12/2026 : l'écho de notre écriture arrive en `["legacyCustomFields"]` (liste de noms), et non
+        // `customFields`. Tout autre nom, y compris un nom illisible, fait traiter le message.
         foreach ($names as $name) {
-            if ($name !== 'customFields' && !str_starts_with($name, 'customFields.')) {
+            if (!in_array($name, self::CUSTOM_FIELD_NAMES, true) && !str_starts_with($name, 'customFields.') && !str_starts_with($name, 'legacyCustomFields.')) {
                 return false;
             }
         }

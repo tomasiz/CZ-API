@@ -282,6 +282,9 @@ final class GuestyWebhookReceiverTest extends AuthTestCase
     public function testTheEchoIsRecognisedWhateverTheShapeOfChangedFields(): void
     {
         $shapes = [
+            // Forme réelle constatée en prod le 14/12/2026 pour l'écho de notre écriture.
+            'legacyCustomFields (réel)' => ['legacyCustomFields'],
+            'les deux noms' => ['customFields', 'legacyCustomFields'],
             'objet nom → détail' => ['customFields' => ['from' => [], 'to' => ['x']]],
             'liste d\'objets' => [['field' => 'customFields', 'from' => 1, 'to' => 2]],
             'sous-champ' => ['customFields.6b0857276f083800148d2d86'],
@@ -307,6 +310,7 @@ final class GuestyWebhookReceiverTest extends AuthTestCase
             'objet' => ['customFields' => [], 'checkOut' => []],
             'liste d\'objets' => [['field' => 'customFields'], ['field' => 'checkOut']],
             'élément illisible' => ['customFields', 12],
+            'champs personnalisés et notes' => ['legacyCustomFields', 'notes'],
         ];
         foreach ($shapes as $label => $changed) {
             $this->guestyReturns(self::guestyReservation('reserved'));
