@@ -50,6 +50,7 @@ use Casamiza\Infrastructure\Persistence\Database;
 use Casamiza\Infrastructure\Security\PasswordHasher;
 use Casamiza\Kernel;
 use Casamiza\Shared\AfterResponse;
+use Casamiza\Shared\Pause;
 use Casamiza\Shared\TenantContext;
 use Casamiza\Shared\Transaction;
 use Casamiza\Tests\AppTestCase;
@@ -94,6 +95,7 @@ use Casamiza\Tests\Support\InMemoryUsers;
 use Casamiza\Tests\Support\InMemoryUserTokens;
 use Casamiza\Tests\Support\InMemoryWebhookEndpoints;
 use Casamiza\Tests\Support\InvoicedMonths;
+use Casamiza\Tests\Support\RecordingPause;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Handler\MockHandler;
@@ -146,6 +148,7 @@ abstract class AuthTestCase extends AppTestCase
     protected FakeCoverFetcher $coverFetcher;
     protected InMemoryGuestAccessTokens $guestTokens;
     protected InMemoryWebhookEndpoints $webhookEndpoints;
+    protected RecordingPause $pause;
     protected InMemoryServices $services;
     protected FakeDocumentRenderer $renderer;
     protected TenantContext $context;
@@ -209,6 +212,7 @@ abstract class AuthTestCase extends AppTestCase
         $this->coverFetcher = new FakeCoverFetcher();
         $this->guestTokens = new InMemoryGuestAccessTokens();
         $this->webhookEndpoints = new InMemoryWebhookEndpoints();
+        $this->pause = new RecordingPause();
         $this->services = new InMemoryServices($context);
         $this->renderer = new FakeDocumentRenderer();
         $this->thirdParty = new MockHandler();
@@ -270,6 +274,7 @@ abstract class AuthTestCase extends AppTestCase
             CoverFetcherInterface::class => $this->coverFetcher,
             GuestAccessTokenRepositoryInterface::class => $this->guestTokens,
             WebhookEndpointRepositoryInterface::class => $this->webhookEndpoints,
+            Pause::class => $this->pause,
             ServiceRepositoryInterface::class => $this->services,
             DocumentRendererInterface::class => $this->renderer,
             ClientInterface::class => new Client(['handler' => $stack]),

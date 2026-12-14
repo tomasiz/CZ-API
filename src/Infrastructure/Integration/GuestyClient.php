@@ -21,6 +21,7 @@ use Casamiza\Domain\Owner\OwnerType;
 use Casamiza\Domain\Property\PropertyAccess;
 use Casamiza\Domain\Property\PropertyGuide;
 use Casamiza\Shared\Exception\UnprocessableException;
+use Casamiza\Shared\Pause;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface;
@@ -59,6 +60,9 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
         . ' defaultCheckOutTime checkInInstructions checkOutInstructions parkingInstructions trashCollectedOn luggageStorage'
         . ' hostName contactPhone wifiName wifiPassword doorCode lockCode amenities tags propertyLicenseNumber';
 
+    /** Pauses (secondes) entre les relectures du secret d'un abonnement tout juste créé : 7 tentatives, 20 s au plus (prêt en ≈ 2 s). */
+    private const SECRET_RETRY_SECONDS = [1.0, 1.0, 2.0, 3.0, 5.0, 8.0];
+
     /** Logements interrogés au plus pour retrouver les identifiants des champs de coûts. */
     private const FEE_LOOKUPS = 3;
 
@@ -66,6 +70,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
         private ClientInterface $http,
         private IntegrationService $integrations,
         private LoggerInterface $logger,
+        private Pause $pause,
     ) {}
 
     public function owners(): array
@@ -388,9 +393,13 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     /** @see https://open-api-docs.guesty.com/reference/svixsecretapicontroller_getsecret */
     public function webhookSecret(string $url): ?string
     {
-        $body = $this->sendJson('GET', '/v1/webhooks-v2/secret', null, ['url' => $url]);
+        $body = $this->secretBody($url);
+        if ($body === null) {
+            return null;
+        }
 
-        // Le champ de la réponse n'est pas documenté : on accepte les noms probables, puis toute valeur qui ressemble à un secret Svix.
+        // Constaté le 14/12/2026 : le secret est dans le champ `key` (`whsec_` + 32 caractères). Par prudence, on accepte aussi
+        // d'autres noms probables, puis toute valeur qui ressemble à un secret Svix.
         $candidates = [$body['secret'] ?? null, $body['signingSecret'] ?? null, $body['signing_secret'] ?? null, $body['key'] ?? null];
         $data = $body['data'] ?? null;
         if (is_array($data)) {
@@ -414,6 +423,48 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
         $this->logger->warning('guesty_webhook_secret_unrecognized', ['fields' => array_keys($body)]);
 
         return null;
+    }
+
+    /**
+     * Lit le secret en attendant que Guesty le publie : juste après la création d'un abonnement il répond 404 (constaté le
+     * 14/12/2026 : 404 à t = 0, 200 dès t = 2 s, puis stable). Les autres statuts échouent tout de suite. Nul si le secret n'est
+     * toujours pas là après la dernière tentative.
+     *
+     * @return array<array-key, mixed>|null
+     * @throws \Casamiza\Shared\Exception\ApiException
+     */
+    private function secretBody(string $url): ?array
+    {
+        $session = $this->session();
+        $path = '/v1/webhooks-v2/secret';
+        $delays = self::SECRET_RETRY_SECONDS;
+
+        for ($attempt = 1; ; $attempt++) {
+            $response = $this->sendOnce('GET', $path, null, ['url' => $url], $session->token);
+            if ($response->getStatusCode() === 401 && !$session->renewed) {
+                $session->token = $this->integrations->accessToken(Provider::Guesty->value, renew: true);
+                $session->renewed = true;
+                $response = $this->sendOnce('GET', $path, null, ['url' => $url], $session->token);
+            }
+
+            $status = $response->getStatusCode();
+            if ($status === 200) {
+                $decoded = json_decode((string) $response->getBody(), true);
+
+                return is_array($decoded) ? $decoded : [];
+            }
+            if ($status !== 404) {
+                throw $this->failure($status, 'GET', $path);
+            }
+            if ($delays === []) {
+                $this->logger->warning('guesty_webhook_secret_not_ready', ['attempts' => $attempt]);
+
+                return null;
+            }
+            $delay = (float) array_shift($delays);
+            $this->logger->info('guesty_webhook_secret_pending', ['attempt' => $attempt, 'retry_in_seconds' => $delay]);
+            $this->pause->seconds($delay);
+        }
     }
 
     /**
@@ -469,19 +520,25 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
 
         $status = $response->getStatusCode();
         if ($status < 200 || $status >= 300) {
-            $this->logger->warning('guesty_request_failed', ['method' => $method, 'path' => preg_replace('#/[0-9a-f]{24}$#', '/{id}', $path), 'status' => $status]);
-
-            throw match ($status) {
-                401 => CheckFailure::InvalidCredentials->toException(),
-                403 => CheckFailure::Forbidden->toException(),
-                429 => CheckFailure::RateLimited->toException(),
-                400, 422 => new UnprocessableException('webhook_rejected'),
-                default => CheckFailure::Unreachable->toException(),
-            };
+            throw $this->failure($status, $method, $path);
         }
         $decoded = json_decode((string) $response->getBody(), true);
 
         return is_array($decoded) ? $decoded : [];
+    }
+
+    /** Journalise (méthode, chemin, statut : jamais de corps) et traduit un statut d'échec en erreur de l'API. */
+    private function failure(int $status, string $method, string $path): \Casamiza\Shared\Exception\ApiException
+    {
+        $this->logger->warning('guesty_request_failed', ['method' => $method, 'path' => preg_replace('#/[0-9a-f]{24}$#', '/{id}', $path), 'status' => $status]);
+
+        return match ($status) {
+            401 => CheckFailure::InvalidCredentials->toException(),
+            403 => CheckFailure::Forbidden->toException(),
+            429 => CheckFailure::RateLimited->toException(),
+            400, 422 => new UnprocessableException('webhook_rejected'),
+            default => CheckFailure::Unreachable->toException(),
+        };
     }
 
     /**

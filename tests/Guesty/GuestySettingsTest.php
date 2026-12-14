@@ -263,6 +263,69 @@ final class GuestySettingsTest extends AuthTestCase
         self::assertStringNotContainsString('whsec_', (string) json_encode($audit[0]));
     }
 
+    /** Guesty publie le secret une ou deux secondes après la création (404 d'abord, constaté en réel le 14/12/2026). */
+    public function testActivationWaitsForGuestyToPublishTheSecret(): void
+    {
+        $this->connect();
+        $this->probe();
+        $this->thirdParty->append(self::ok(['_id' => 'W9', 'url' => 'x', 'events' => GuestyWebhookService::EVENTS], 201));
+        $this->probe();
+        // Même session : trois lectures du secret, les deux premières en 404.
+        $this->thirdParty->append(new Response(404, [], (string) json_encode(['error' => ['message' => 'Not Found']])), new Response(404), self::ok(['key' => self::SECRET]));
+
+        $data = $this->data($this->post(self::WEBHOOKS), 201);
+
+        self::assertSame('W9', $data['id']);
+        // Une pause avant chaque nouvelle tentative, courte au début.
+        self::assertSame([1.0, 1.0], $this->pause->pauses);
+        $secretCalls = array_filter($this->thirdPartyCalls->getArrayCopy(), static fn(array $c): bool => $c['request']->getUri()->getPath() === '/v1/webhooks-v2/secret');
+        self::assertCount(3, $secretCalls);
+        $stored = array_values($this->webhookEndpoints->rows)[0];
+        self::assertSame(self::SECRET, (new Encryptor(str_repeat('k', 32)))->decrypt($stored->signingSecretEncrypted));
+    }
+
+    public function testActivationGivesUpAndRemovesTheSubscriptionWhenTheSecretNeverAppears(): void
+    {
+        $this->connect();
+        $this->probe();
+        $this->thirdParty->append(self::ok(['_id' => 'W9'], 201));
+        $this->probe();
+        // 7 tentatives, toutes en 404.
+        $this->thirdParty->append(...array_fill(0, 7, new Response(404)));
+        // Nettoyage.
+        $this->probe();
+        $this->thirdParty->append(new Response(204));
+
+        $response = $this->post(self::WEBHOOKS);
+
+        self::assertSame(503, $response->getStatusCode());
+        self::assertSame('webhook_secret_unavailable', $this->errorCode($response));
+        self::assertSame([1.0, 1.0, 2.0, 3.0, 5.0, 8.0], $this->pause->pauses);
+        self::assertSame([], $this->webhookEndpoints->rows);
+        $calls = array_values($this->thirdPartyCalls->getArrayCopy());
+        $last = $calls[count($calls) - 1]['request'];
+        self::assertSame('DELETE', $last->getMethod());
+        self::assertSame('/v1/webhooks/W9', $last->getUri()->getPath());
+    }
+
+    public function testASecretFailureOtherThanNotFoundIsNotRetried(): void
+    {
+        $this->connect();
+        $this->probe();
+        $this->thirdParty->append(self::ok(['_id' => 'W9'], 201));
+        $this->probe();
+        $this->thirdParty->append(new Response(500));
+        $this->probe();
+        $this->thirdParty->append(new Response(204));
+
+        $response = $this->post(self::WEBHOOKS);
+
+        self::assertSame(503, $response->getStatusCode());
+        self::assertSame('integration_unreachable', $this->errorCode($response));
+        self::assertSame([], $this->pause->pauses);
+        self::assertSame([], $this->webhookEndpoints->rows);
+    }
+
     public function testActivationIsRefusedWhenAnEndpointAlreadyExists(): void
     {
         $this->connect();

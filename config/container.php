@@ -98,9 +98,11 @@ use Casamiza\Infrastructure\Storage\FileInvoiceStorage;
 use Casamiza\Infrastructure\Storage\FileLogoStorage;
 use Casamiza\Infrastructure\Storage\FileMediaStorage;
 use Casamiza\Shared\AfterResponse;
+use Casamiza\Shared\Pause;
 use Casamiza\Shared\RequestContext;
 use Casamiza\Shared\Settings;
 use Casamiza\Shared\ShutdownAfterResponse;
+use Casamiza\Shared\SleepPause;
 use Casamiza\Shared\SystemClock;
 use Casamiza\Shared\TenantContext;
 use Casamiza\Shared\Transaction;
@@ -144,6 +146,7 @@ return [
     GuestyReservationsInterface::class => get(GuestyClient::class),
     GuestyAccountInterface::class => get(GuestyClient::class),
     GuestyLinkPublisherInterface::class => get(GuestyClient::class),
+    Pause::class => get(SleepPause::class),
     StripeFeesGatewayInterface::class => get(StripeClient::class),
     OwnerRepositoryInterface::class => get(PdoOwnerRepository::class),
     PropertyRepositoryInterface::class => get(PdoPropertyRepository::class),
