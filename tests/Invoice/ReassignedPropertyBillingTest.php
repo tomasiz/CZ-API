@@ -95,6 +95,22 @@ final class ReassignedPropertyBillingTest extends AuthTestCase
         self::assertSame(422, $this->call('POST', '/invoices/preview', ['ownerId' => 'owner-2', 'month' => '2026-09'])->getStatusCode());
     }
 
+    public function testAReassignmentLeavesAnInvoicedStayWithTheInvoicedOwner(): void
+    {
+        self::assertSame(201, $this->call('POST', '/invoices', ['ownerId' => 'owner-1', 'month' => '2026-09'])->getStatusCode());
+        $this->context->reset();
+        $this->context->set('tenant-a');
+        $this->addStay('res-late', 'owner-1', '2026-09-20', '2026-09-23');
+        $this->context->reset();
+
+        $response = $this->call('PATCH', '/properties/prop-1', ['ownerId' => 'owner-2']);
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(1, $this->json($response)['data']['movedReservations'] ?? null, 'seul le séjour non facturé change de propriétaire');
+        self::assertSame('owner-1', $this->reservations->rows['tenant-a|res-1']->ownerId);
+        self::assertSame('owner-2', $this->reservations->rows['tenant-a|res-late']->ownerId);
+    }
+
     public function testOnlyTheStaysNotYetInvoicedAreBilledToTheNewOwner(): void
     {
         self::assertSame(201, $this->call('POST', '/invoices', ['ownerId' => 'owner-1', 'month' => '2026-09'])->getStatusCode());

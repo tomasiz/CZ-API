@@ -10,6 +10,7 @@ use Casamiza\Domain\Guesty\GuestyReservationsInterface;
 use Casamiza\Domain\Guesty\SyncCounts;
 use Casamiza\Domain\Integration\IntegrationRepositoryInterface;
 use Casamiza\Domain\Integration\Provider;
+use Casamiza\Domain\Invoice\InvoiceRepositoryInterface;
 use Casamiza\Domain\Owner\Owner;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\Property\Property;
@@ -34,13 +35,16 @@ use Ramsey\Uuid\Uuid;
  *   retentée que si elle a échoué ou si les paiements ont changé.
  * - Un séjour propriétaire est conservé (`Platform::Owner`).
  *
- * TODO factures : exclure de la fenêtre les mois déjà facturés d'un propriétaire (figés) dès que la table `invoices` existe.
+ * - **Une réservation déjà portée par une facture non annulée est figée** : ni réécrite (montants bruts et calculés, propriétaire,
+ *   logement), ni archivée si elle disparaît de Guesty. Elle compte comme « inchangée » dans le bilan. Annuler la facture la
+ *   libère : la prochaine synchro la remet à jour.
  */
 final readonly class ReservationSyncService
 {
     public function __construct(
         private GuestyReservationsInterface $guesty,
         private ReservationRepositoryInterface $reservations,
+        private InvoiceRepositoryInterface $invoices,
         private PropertyRepositoryInterface $properties,
         private OwnerRepositoryInterface $owners,
         private CompanySettingsRepositoryInterface $company,
@@ -80,6 +84,8 @@ final readonly class ReservationSyncService
             foreach ($this->reservations->allCheckingOutSince($from, $before) as $reservation) {
                 $existing[$reservation->guestyId] = $reservation;
             }
+            // Une réservation déjà portée par une facture non annulée est figée : ni réécrite, ni recalculée, ni archivée.
+            $frozen = $this->invoicedIds(array_values(array_map(static fn(Reservation $r): string => $r->id, $existing)));
 
             $owners = [];
             foreach ($this->owners->all() as $owner) {
@@ -97,7 +103,13 @@ final readonly class ReservationSyncService
                 }
                 $seen[$guesty->guestyId] = true;
                 // Une réservation dont la date a été repoussée dans la fenêtre existe peut-être déjà hors de celle-ci.
-                $current = $existing[$guesty->guestyId] ?? $this->reservations->findByGuestyId($guesty->guestyId);
+                $inWindow = $existing[$guesty->guestyId] ?? null;
+                $current = $inWindow ?? $this->reservations->findByGuestyId($guesty->guestyId);
+                // Hors de la fenêtre lue (date repoussée), l'état de facturation n'a pas encore été demandé.
+                if ($current !== null && ($inWindow !== null ? isset($frozen[$current->id]) : $this->invoicedIds([$current->id]) !== [])) {
+                    $unchanged++;
+                    continue;
+                }
                 $reservation = $current === null
                     ? Reservation::fromGuesty(Uuid::uuid7()->toString(), $guesty, $property->ownerId, $property->id)
                     : $current->mergedWith($guesty, $property->ownerId, $property->id);
@@ -122,7 +134,7 @@ final readonly class ReservationSyncService
                 if (isset($seen[$guestyId])) {
                     continue;
                 }
-                if ($reservation->isArchived()) {
+                if ($reservation->isArchived() || isset($frozen[$reservation->id])) {
                     $unchanged++;
                 } else {
                     $this->reservations->update($reservation->archived($now));
@@ -180,6 +192,11 @@ final readonly class ReservationSyncService
                 continue;
             }
             $current = $this->reservations->findByGuestyId($guesty->guestyId);
+            if ($current !== null && $this->invoicedIds([$current->id]) !== []) {
+                // Déjà facturée : figée, on renvoie la réservation telle qu'elle est en base.
+                $stored[$guesty->guestyId] = $current;
+                continue;
+            }
             $reservation = $current === null
                 ? Reservation::fromGuesty(Uuid::uuid7()->toString(), $guesty, $property->ownerId, $property->id)
                 : $current->mergedWith($guesty, $property->ownerId, $property->id);
@@ -198,6 +215,24 @@ final readonly class ReservationSyncService
         }
 
         return $stored;
+    }
+
+    /**
+     * Parmi ces réservations, celles que porte une facture non annulée (par paquets, pour borner la requête).
+     *
+     * @param list<string> $ids
+     * @return array<string, true> identifiants de réservation
+     */
+    private function invoicedIds(array $ids): array
+    {
+        $found = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach ($this->invoices->invoicedReservationIds($chunk) as $id) {
+                $found[$id] = true;
+            }
+        }
+
+        return $found;
     }
 
     /** Frais Stripe manquants lus (une fois par réservation), puis montants calculés. `$stripeLookups` compte les lectures faites. */

@@ -230,17 +230,38 @@ final class PdoReservationRepository extends BaseRepository implements Reservati
         });
     }
 
-    public function reassignProperty(string $propertyId, ?string $ownerId): int
+    public function reassignProperty(string $propertyId, ?string $ownerId, array $frozenIds = []): int
     {
         // Seules les réservations qui changent de propriétaire sont écrites (et comptées).
         $changed = $ownerId === null ? 'owner_id IS NOT NULL' : '(owner_id IS NULL OR owner_id <> :owner_check)';
-        $statement = $this->pdo()->prepare(
-            "UPDATE reservations SET owner_id = :owner_id WHERE tenant_id = :__tenant AND property_id = :property_id AND {$changed}",
-        );
         $params = ['owner_id' => $ownerId, 'property_id' => $propertyId, '__tenant' => $this->tenant->id()];
-        $statement->execute($ownerId === null ? $params : $params + ['owner_check' => $ownerId]);
+        if ($ownerId !== null) {
+            $params['owner_check'] = $ownerId;
+        }
+        // Les réservations déjà facturées restent chez le propriétaire facturé (un paramètre par identifiant).
+        $frozen = '';
+        if ($frozenIds !== []) {
+            $placeholders = [];
+            foreach ($frozenIds as $i => $id) {
+                $placeholders[] = ":frozen{$i}";
+                $params["frozen{$i}"] = $id;
+            }
+            $frozen = ' AND id NOT IN (' . implode(', ', $placeholders) . ')';
+        }
+        $statement = $this->pdo()->prepare(
+            "UPDATE reservations SET owner_id = :owner_id WHERE tenant_id = :__tenant AND property_id = :property_id AND {$changed}{$frozen}",
+        );
+        $statement->execute($params);
 
         return $statement->rowCount();
+    }
+
+    public function idsOfProperty(string $propertyId): array
+    {
+        return array_map(
+            static fn(array $row): string => (string) $row['id'],
+            $this->select(columns: 'id', where: 'property_id = :property_id', params: ['property_id' => $propertyId]),
+        );
     }
 
     /** @return array<string, mixed> */

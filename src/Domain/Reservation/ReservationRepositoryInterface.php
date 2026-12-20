@@ -42,9 +42,18 @@ interface ReservationRepositoryInterface
     public function update(Reservation $reservation): void;
 
     /**
-     * Rattache à `$ownerId` (null = aucun) toutes les réservations du logement, archivées comprises.
+     * Rattache à `$ownerId` (null = aucun) les réservations du logement, archivées comprises, sauf celles de `$frozenIds`
+     * (déjà portées par une facture : elles restent chez le propriétaire facturé).
      *
+     * @param list<string> $frozenIds
      * @return int nombre de réservations déplacées
      */
-    public function reassignProperty(string $propertyId, ?string $ownerId): int;
+    public function reassignProperty(string $propertyId, ?string $ownerId, array $frozenIds = []): int;
+
+    /**
+     * Identifiants de toutes les réservations du logement, archivées comprises.
+     *
+     * @return list<string>
+     */
+    public function idsOfProperty(string $propertyId): array;
 }

@@ -6,6 +6,7 @@ namespace Casamiza\Domain\Property;
 
 use Casamiza\Domain\Audit\AuditAction;
 use Casamiza\Domain\Audit\AuditLogInterface;
+use Casamiza\Domain\Invoice\InvoiceRepositoryInterface;
 use Casamiza\Domain\Owner\Owner;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
@@ -19,6 +20,7 @@ final readonly class PropertyService
         private PropertyRepositoryInterface $properties,
         private OwnerRepositoryInterface $owners,
         private ReservationRepositoryInterface $reservations,
+        private InvoiceRepositoryInterface $invoices,
         private Transaction $transaction,
         private AuditLogInterface $audit,
     ) {}
@@ -56,7 +58,7 @@ final readonly class PropertyService
 
     /**
      * Affecte le logement à un propriétaire de Casamiza (`null` = aucun). Toutes ses réservations suivent, l'historique
-     * compris ; les factures émises restent figées. La synchronisation Guesty ne change plus ce choix ensuite.
+     * compris, sauf les séjours déjà facturés (ils restent chez le propriétaire facturé) ; les factures émises restent figées. La synchronisation Guesty ne change plus ce choix ensuite.
      * Les montants des réservations (commission du propriétaire) sont recalculés à la prochaine synchronisation.
      *
      * @return array{row: array{property: Property, ownerName: string|null, ownerActive: bool}, movedReservations: int}
@@ -72,7 +74,9 @@ final readonly class PropertyService
         $property = $property->assignedTo($target?->id);
         $this->transaction->run(function () use ($property, $before, $target, &$moved): void {
             $this->properties->update($property);
-            $moved = $this->reservations->reassignProperty($property->id, $property->ownerId);
+            // Un séjour déjà porté par une facture non annulée reste chez le propriétaire facturé.
+            $frozen = $this->invoices->invoicedReservationIds($this->reservations->idsOfProperty($property->id));
+            $moved = $this->reservations->reassignProperty($property->id, $property->ownerId, $frozen);
             if ($before?->id !== $target?->id) {
                 $this->audit->record(AuditAction::PropertyOwnerChanged, 'property', $property->id, $property->name, [
                     'from' => $before?->name,

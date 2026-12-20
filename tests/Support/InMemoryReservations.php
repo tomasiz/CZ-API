@@ -138,17 +138,25 @@ final class InMemoryReservations implements ReservationRepositoryInterface
         }
     }
 
-    public function reassignProperty(string $propertyId, ?string $ownerId): int
+    public function reassignProperty(string $propertyId, ?string $ownerId, array $frozenIds = []): int
     {
         $moved = 0;
         foreach ($this->rows as $key => $reservation) {
-            if (str_starts_with($key, $this->context->id() . '|') && $reservation->propertyId === $propertyId && $reservation->ownerId !== $ownerId) {
+            if (str_starts_with($key, $this->context->id() . '|') && $reservation->propertyId === $propertyId && $reservation->ownerId !== $ownerId && !in_array($reservation->id, $frozenIds, true)) {
                 $this->rows[$key] = $reservation->withOwner($ownerId);
                 $moved++;
             }
         }
 
         return $moved;
+    }
+
+    public function idsOfProperty(string $propertyId): array
+    {
+        return array_map(
+            static fn(Reservation $r): string => $r->id,
+            $this->sorted(static fn(Reservation $r): bool => $r->propertyId === $propertyId),
+        );
     }
 
     /**

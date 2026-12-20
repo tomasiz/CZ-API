@@ -6,6 +6,8 @@ namespace Casamiza\Tests\Reservation;
 
 use Casamiza\Console\SyncReservationsCommand;
 use Casamiza\Domain\Integration\Provider;
+use Casamiza\Domain\Invoice\DraftReservation;
+use Casamiza\Domain\Invoice\Invoice;
 use Casamiza\Domain\Owner\Owner;
 use Casamiza\Domain\Owner\OwnerType;
 use Casamiza\Domain\Property\Property;
@@ -13,6 +15,7 @@ use Casamiza\Domain\Reservation\Platform;
 use Casamiza\Domain\Reservation\Reservation;
 use Casamiza\Infrastructure\Security\Encryptor;
 use Casamiza\Tests\Auth\AuthTestCase;
+use DateTimeImmutable;
 use GuzzleHttp\Psr7\Response;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -252,6 +255,49 @@ final class ReservationSyncTest extends AuthTestCase
 
         $tester = $this->syncWith([self::reservation('R1')], '2026-09-01');
         self::assertStringContainsString('+0 ~0 -0 =1', $tester->getDisplay());
+    }
+
+    /** Facture le mois d'une réservation importée (la facture porte son activité, comme `invoice_reservations`). */
+    private function invoice(string $guestyId, ?DateTimeImmutable $cancelledAt = null): void
+    {
+        $reservation = $this->stored($guestyId);
+        $day = new DateTimeImmutable('2026-11-02 UTC');
+        $invoice = new Invoice('inv-' . $guestyId, 1, 'owner-tenant-a', '2026-10', $day, $day, $day, $day->modify('+1 month'), 100.0, 20.0, 120.0, cancelledAt: $cancelledAt);
+        $this->context->set('tenant-a');
+        $this->invoices->add($invoice, [], [DraftReservation::from($reservation)]);
+        $this->context->reset();
+    }
+
+    public function testAnInvoicedReservationIsNeverRewrittenNorArchivedByTheSync(): void
+    {
+        $this->connect('alice@a.test', 'tenant-a');
+        $this->addOwner(20.0);
+        $this->syncWith([self::reservation('R1'), self::reservation('R2', checkOut: '2026-10-09T08:00:00.000Z')], '2026-09-01');
+        $before = $this->stored('R1');
+        $this->invoice('R1');
+        $this->invoice('R2');
+
+        // Commission passée à 15 %, R1 modifiée dans Guesty, R2 disparue de Guesty : rien ne doit bouger.
+        $this->owners->rows['tenant-a|owner-tenant-a'] = new Owner('owner-tenant-a', 'G-O1', 'Alice Martin', 'Alice', 'Martin', '', '', '', OwnerType::Individual, '', '', 15.0, null, null);
+        $tester = $this->syncWith([self::reservation('R1', overrides: ['guestsCount' => 9])], '2026-09-01');
+
+        self::assertStringContainsString('+0 ~0 -0 =2', $tester->getDisplay());
+        self::assertTrue($this->stored('R1')->sameAs($before));
+        self::assertSame(2, $this->stored('R1')->guests);
+        self::assertSame(84.1, $this->stored('R1')->conciergeFee);
+        self::assertFalse($this->stored('R2')->isArchived());
+    }
+
+    public function testCancellingTheInvoiceFreesTheReservationAgain(): void
+    {
+        $this->connect('alice@a.test', 'tenant-a');
+        $this->addOwner(20.0);
+        $this->syncWith([self::reservation('R1')], '2026-09-01');
+        $this->invoice('R1', new DateTimeImmutable('2026-11-03 UTC'));
+
+        $this->syncWith([self::reservation('R1', overrides: ['guestsCount' => 9])], '2026-09-01');
+
+        self::assertSame(9, $this->stored('R1')->guests);
     }
 
     /** @return array<string, mixed> */
