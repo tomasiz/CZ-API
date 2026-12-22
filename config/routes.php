@@ -15,6 +15,7 @@ use Casamiza\Http\Controller\GuestGuideController;
 use Casamiza\Http\Controller\GuestKnowledgeController;
 use Casamiza\Http\Controller\GuestLinkController;
 use Casamiza\Http\Controller\GuestMeController;
+use Casamiza\Http\Controller\GuestOrderController;
 use Casamiza\Http\Controller\GuestPhotoController;
 use Casamiza\Http\Controller\GuestServicesController;
 use Casamiza\Http\Controller\GuestSessionController;
@@ -36,6 +37,9 @@ use Casamiza\Http\Controller\ReservationController;
 use Casamiza\Http\Controller\SearchController;
 use Casamiza\Http\Controller\ServiceController;
 use Casamiza\Http\Controller\StatementController;
+use Casamiza\Http\Controller\StockItemController;
+use Casamiza\Http\Controller\StripeSettingsController;
+use Casamiza\Http\Controller\StripeWebhookController;
 use Casamiza\Http\Controller\SyncController;
 use Casamiza\Http\Controller\TeamController;
 use Casamiza\Http\Middleware\AuthMiddleware;
@@ -63,6 +67,9 @@ return static function (App $app): void {
         // Webhooks Guesty : public, authentifié par la clé de l'adresse et la signature Svix (voir GuestyWebhookReceiver).
         $v1->post('/webhooks/guesty/{key}', [GuestyWebhookController::class, 'receive']);
 
+        // Webhooks Stripe : public ; l'adresse désigne le tenant, la signature Stripe authentifie (voir StripeWebhookReceiver).
+        $v1->post('/webhooks/stripe/{tenant}', [StripeWebhookController::class, 'receive']);
+
         // Guest-app (voyageurs) : jeton Bearer d'audience `casamiza-guest`, pas de cookie, CORS propre (adresse d'un tenant).
         // Le tenant d'une session vient du jeton du lien ; l'habillage public est lu par le slug de l'adresse.
         $v1->group('/guest', function (RouteCollectorProxy $guest): void {
@@ -75,6 +82,8 @@ return static function (App $app): void {
             $guest->group('', function (RouteCollectorProxy $authenticated): void {
                 $authenticated->get('/me', [GuestMeController::class, 'show']);
                 $authenticated->get('/services', [GuestServicesController::class, 'index']);
+                $authenticated->get('/orders', [GuestOrderController::class, 'index']);
+                $authenticated->post('/orders', [GuestOrderController::class, 'create']);
                 $authenticated->get('/property-photo', [GuestPhotoController::class, 'show']);
                 $authenticated->get('/guide', [GuestGuideController::class, 'show']);
                 $authenticated->get('/knowledge', [GuestKnowledgeController::class, 'index']);
@@ -95,6 +104,17 @@ return static function (App $app): void {
                 $services->post('', [ServiceController::class, 'create']);
                 $services->patch('/{id}', [ServiceController::class, 'update']);
                 $services->delete('/{id}', [ServiceController::class, 'remove']);
+            })->add(new RoleMiddleware(Role::Admin));
+
+            // Matériel prêté aux voyageurs : lecture et ajustements (casse, perte) pour tous les membres ; création, modification
+            // et suppression pour les administrateurs (décidé le 19/12/2026).
+            $api->get('/stock-items', [StockItemController::class, 'index']);
+            $api->get('/stock-items/{id}/adjustments', [StockItemController::class, 'adjustments']);
+            $api->post('/stock-items/{id}/adjustments', [StockItemController::class, 'adjust']);
+            $api->group('/stock-items', function (RouteCollectorProxy $stock): void {
+                $stock->post('', [StockItemController::class, 'create']);
+                $stock->patch('/{id}', [StockItemController::class, 'update']);
+                $stock->delete('/{id}', [StockItemController::class, 'remove']);
             })->add(new RoleMiddleware(Role::Admin));
 
             // Lecture de l'équipe : tous les membres ; modification : administrateurs seulement.
@@ -228,6 +248,9 @@ return static function (App $app): void {
                 $integrations->post('/guesty/webhooks', [GuestySettingsController::class, 'activateWebhook']);
                 $integrations->delete('/guesty/webhooks/{id}', [GuestySettingsController::class, 'deactivateWebhook']);
                 $integrations->get('/guesty/custom-fields', [GuestySettingsController::class, 'customFields']);
+                // Stripe : adresse du webhook et domaine de la guest-app.
+                $integrations->get('/stripe/setup', [StripeSettingsController::class, 'setup']);
+                $integrations->post('/stripe/domain', [StripeSettingsController::class, 'registerDomain']);
                 $integrations->put('/{provider}', [IntegrationController::class, 'save']);
                 $integrations->post('/{provider}/check', [IntegrationController::class, 'check']);
                 $integrations->delete('/{provider}', [IntegrationController::class, 'remove']);

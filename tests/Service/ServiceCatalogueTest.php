@@ -62,11 +62,24 @@ final class ServiceCatalogueTest extends AuthTestCase
             'name' => ['fr' => $name],
             'description' => ['fr' => 'Libérez le logement plus tard.'],
             'icon' => 'log-out',
-            'price' => 30,
+            'prices' => [['unitPrice' => 30]],
             'moment' => 'departure',
-            'deadlineHours' => 24,
+            'noticeHours' => 24,
             'needsValidation' => true,
         ];
+    }
+
+    /**
+     * Prix unitaire de la première ligne de prix d'un service (la ligne par défaut d'un service sans option).
+     *
+     * @param array<array-key, mixed> $service
+     */
+    private function unitPrice(array $service): mixed
+    {
+        self::assertIsArray($service['prices']);
+        self::assertIsArray($service['prices'][0]);
+
+        return $service['prices'][0]['unitPrice'];
     }
 
     /** @return array<string, list<string>> */
@@ -87,12 +100,12 @@ final class ServiceCatalogueTest extends AuthTestCase
         $created = $this->item($this->call('POST', '/v1/services', $this->validBody()), 201);
 
         self::assertCount(1, $this->listing('marc@a.test'), 'Un gestionnaire voit le catalogue.');
-        foreach ([['POST', '/v1/services', $this->validBody()], ['PATCH', '/v1/services/' . $created['id'], ['price' => 1]], ['DELETE', '/v1/services/' . $created['id'], null]] as [$method, $uri, $json]) {
+        foreach ([['POST', '/v1/services', $this->validBody()], ['PATCH', '/v1/services/' . $created['id'], ['prices' => [['unitPrice' => 1]]]], ['DELETE', '/v1/services/' . $created['id'], null]] as [$method, $uri, $json]) {
             $response = $this->call($method, $uri, $json, 'marc@a.test');
             self::assertSame(403, $response->getStatusCode(), $method);
             self::assertSame('forbidden', $this->errorCode($response));
         }
-        self::assertEquals(30, $this->listing()[0]['price']);
+        self::assertEquals(30, $this->unitPrice($this->listing()[0]));
         self::assertSame(401, $this->request($this->app, 'GET', '/v1/services')->getStatusCode());
     }
 
@@ -115,13 +128,16 @@ final class ServiceCatalogueTest extends AuthTestCase
 
     public function testAMinimalServiceGetsEmptyTextsAsObjects(): void
     {
-        $response = $this->call('POST', '/v1/services', ['name' => ['fr' => 'Bouteille'], 'icon' => 'wine', 'price' => '12,50', 'moment' => 'arrival']);
+        $response = $this->call('POST', '/v1/services', ['name' => ['fr' => 'Bouteille'], 'icon' => 'wine', 'prices' => [['unitPrice' => '12,50']], 'moment' => 'arrival']);
 
         $created = $this->item($response, 201);
-        self::assertSame(12.5, $created['price']);
+        self::assertSame(12.5, $this->unitPrice($created));
+        self::assertSame('per-unit', $created['pricing']);
+        self::assertSame([], $created['options']);
+        self::assertNull($created['maxQuantity']);
         self::assertStringContainsString('"description":{}', (string) $response->getBody(), 'Une carte langue → texte vide reste un objet JSON.');
         self::assertFalse($created['needsValidation']);
-        self::assertSame(0, $created['deadlineHours']);
+        self::assertSame(0, $created['noticeHours']);
     }
 
     public function testTextsAreWrittenInEverySupportedLanguageAndReplacedAsAWhole(): void
@@ -150,19 +166,22 @@ final class ServiceCatalogueTest extends AuthTestCase
     public function testCreationValidatesEveryField(): void
     {
         $errors = $this->fieldErrors($this->call('POST', '/v1/services', []));
-        self::assertSame(['name.fr' => ['required'], 'icon' => ['required'], 'price' => ['required'], 'moment' => ['required']], $errors);
+        self::assertSame(['name.fr' => ['required'], 'icon' => ['required'], 'moment' => ['required']], $errors);
 
         $errors = $this->fieldErrors($this->call('POST', '/v1/services', [
-            'icon' => 'Bad Icon!', 'vatRate' => 101, 'deadlineHours' => 721, 'position' => -1, 'unknown' => 1,
+            'icon' => 'Bad Icon!', 'vatRate' => 101, 'noticeHours' => 721, 'position' => -1, 'unknown' => 1,
         ] + $this->validBody()));
         self::assertSame(['invalid_format'], $errors['icon']);
         self::assertSame(['out_of_range'], $errors['vatRate']);
-        self::assertSame(['out_of_range'], $errors['deadlineHours']);
+        self::assertSame(['out_of_range'], $errors['noticeHours']);
         self::assertSame(['out_of_range'], $errors['position']);
         self::assertSame(['unknown_field'], $errors['unknown']);
 
-        self::assertSame(['out_of_range'], $this->fieldErrors($this->call('POST', '/v1/services', ['price' => -1] + $this->validBody()))['price']);
-        self::assertSame(['invalid_format'], $this->fieldErrors($this->call('POST', '/v1/services', ['price' => 1.234] + $this->validBody()))['price']);
+        self::assertSame(['out_of_range'], $this->fieldErrors($this->call('POST', '/v1/services', ['prices' => [['unitPrice' => -1]]] + $this->validBody()))['prices.0.unitPrice']);
+        self::assertSame(['invalid_format'], $this->fieldErrors($this->call('POST', '/v1/services', ['prices' => [['unitPrice' => 1.234]]] + $this->validBody()))['prices.0.unitPrice']);
+        self::assertSame(['required'], $this->fieldErrors($this->call('POST', '/v1/services', ['prices' => [[]]] + $this->validBody()))['prices.0.unitPrice']);
+        self::assertSame(['required'], $this->fieldErrors($this->call('POST', '/v1/services', ['prices' => []] + $this->validBody()))['prices'], 'Un prix par défaut est obligatoire.');
+        self::assertSame(['unknown_field'], $this->fieldErrors($this->call('POST', '/v1/services', ['price' => 5] + $this->validBody()))['price'], 'L\'ancien champ `price` n\'existe plus.');
         self::assertSame(['invalid_value'], $this->fieldErrors($this->call('POST', '/v1/services', ['moment' => 'later'] + $this->validBody()))['moment']);
         self::assertSame(['invalid_type'], $this->fieldErrors($this->call('POST', '/v1/services', ['needsValidation' => 'yes'] + $this->validBody()))['needsValidation']);
 
@@ -192,8 +211,8 @@ final class ServiceCatalogueTest extends AuthTestCase
         $created = $this->item($this->call('POST', '/v1/services', $this->validBody() + ['propertyIds' => ['prop-a1']]), 201);
         $uri = '/v1/services/' . $created['id'];
 
-        $updated = $this->item($this->call('PATCH', $uri, ['price' => 45.5, 'active' => false]));
-        self::assertSame(45.5, $updated['price']);
+        $updated = $this->item($this->call('PATCH', $uri, ['prices' => [['unitPrice' => 45.5]], 'active' => false]));
+        self::assertSame(45.5, $this->unitPrice($updated));
         self::assertFalse($updated['active']);
         self::assertSame(['fr' => 'Départ tardif'], $updated['name'], 'Les champs absents ne changent pas.');
         self::assertSame(['prop-a1'], $updated['propertyIds']);
@@ -215,7 +234,7 @@ final class ServiceCatalogueTest extends AuthTestCase
         self::assertSame(204, $this->call('DELETE', $uri)->getStatusCode());
         self::assertSame([], $this->listing());
         foreach (['DELETE', 'PATCH'] as $method) {
-            $again = $this->call($method, $uri, $method === 'PATCH' ? ['price' => 1] : null);
+            $again = $this->call($method, $uri, $method === 'PATCH' ? ['active' => false] : null);
             self::assertSame(404, $again->getStatusCode(), $method);
             self::assertSame('service_not_found', $this->errorCode($again));
         }
@@ -230,11 +249,11 @@ final class ServiceCatalogueTest extends AuthTestCase
         self::assertSame(['Chez A'], array_map(static fn(array $s): mixed => $s['name']['fr'], $this->listing()));
         self::assertSame(['Chez B'], array_map(static fn(array $s): mixed => $s['name']['fr'], $this->listing('bob@b.test')));
         foreach (['PATCH', 'DELETE'] as $method) {
-            $response = $this->call($method, '/v1/services/' . $theirs['id'], $method === 'PATCH' ? ['price' => 1] : null);
+            $response = $this->call($method, '/v1/services/' . $theirs['id'], $method === 'PATCH' ? ['active' => false] : null);
             self::assertSame(404, $response->getStatusCode(), $method);
             self::assertSame('service_not_found', $this->errorCode($response));
         }
-        self::assertEquals(30, $this->listing('bob@b.test')[0]['price']);
+        self::assertEquals(30, $this->unitPrice($this->listing('bob@b.test')[0]));
         self::assertNotSame($mine['id'], $theirs['id']);
     }
 
@@ -242,8 +261,8 @@ final class ServiceCatalogueTest extends AuthTestCase
     {
         $created = $this->item($this->call('POST', '/v1/services', $this->validBody()), 201);
         $uri = '/v1/services/' . $created['id'];
-        $this->call('PATCH', $uri, ['price' => 35]);
-        $this->call('PATCH', $uri, ['price' => 35]); // inchangé : rien n'est journalisé
+        $this->call('PATCH', $uri, ['prices' => [['unitPrice' => 35]]]);
+        $this->call('PATCH', $uri, ['prices' => [['unitPrice' => 35]]]); // inchangé : rien n'est journalisé
         $this->call('DELETE', $uri);
 
         self::assertSame([AuditAction::ServiceCreated, AuditAction::ServiceUpdated, AuditAction::ServiceDeleted], array_values(array_filter(
@@ -252,7 +271,8 @@ final class ServiceCatalogueTest extends AuthTestCase
         )));
         $update = $this->audit->of(AuditAction::ServiceUpdated)[0];
         self::assertSame('Départ tardif', $update->targetLabel);
-        self::assertSame(['price'], $update->context['fields'] ?? null);
-        self::assertSame(['from' => 30.0, 'to' => 35.0], $update->context['price'] ?? null);
+        self::assertSame(['prices'], $update->context['fields'] ?? null);
+        $line = static fn(float $unit): array => ['optionId' => null, 'propertyId' => null, 'minNights' => 1, 'fixedPrice' => 0.0, 'unitPrice' => $unit];
+        self::assertSame(['from' => [$line(30.0)], 'to' => [$line(35.0)]], $update->context['prices'] ?? null);
     }
 }

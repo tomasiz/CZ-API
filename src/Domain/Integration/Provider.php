@@ -10,4 +10,5 @@ enum Provider: string
     case Guesty = 'guesty';
     case MailerSend = 'mailersend';
     case Pennylane = 'pennylane';
+    case Stripe = 'stripe';
 }

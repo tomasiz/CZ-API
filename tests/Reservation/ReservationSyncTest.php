@@ -118,6 +118,21 @@ final class ReservationSyncTest extends AuthTestCase
         self::assertNull($this->reservations->byGuestyId('tenant-a', 'R3'));
     }
 
+    public function testTheGuestEmailIsKeptOnlyWhenItIsAValidAddress(): void
+    {
+        $this->connect('alice@a.test', 'tenant-a');
+
+        $this->syncWith([
+            self::reservation('R1', overrides: ['guest' => ['fullName' => 'Jean Dupont', 'email' => ' jean@example.com ']]),
+            self::reservation('R2', overrides: ['guest' => ['fullName' => 'Jean Dupont', 'email' => 'not-an-email']]),
+            self::reservation('R3'),
+        ], '2026-09-01');
+
+        self::assertSame('jean@example.com', $this->reservations->byGuestyId('tenant-a', 'R1')?->guestEmail);
+        self::assertSame('', $this->reservations->byGuestyId('tenant-a', 'R2')?->guestEmail);
+        self::assertSame('', $this->reservations->byGuestyId('tenant-a', 'R3')?->guestEmail);
+    }
+
     public function testBookingReferenceComesFromTheIntegrationPlatformKey(): void
     {
         $this->connect('alice@a.test', 'tenant-a');

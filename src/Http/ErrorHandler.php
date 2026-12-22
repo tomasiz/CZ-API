@@ -48,11 +48,13 @@ final readonly class ErrorHandler implements ErrorHandlerInterface
     ): ResponseInterface {
         $headers = [];
         $errors = [];
+        $details = [];
 
         if ($exception instanceof ApiException) {
             $status = $exception->status();
             $code = $exception->errorCode();
             $errors = $exception->errors();
+            $details = $exception->details();
         } elseif ($exception instanceof HttpException) {
             $status = $exception->getCode();
             $code = self::SLIM_CODES[$status] ?? 'http_error';
@@ -70,6 +72,9 @@ final readonly class ErrorHandler implements ErrorHandlerInterface
         $error = ['code' => $code];
         if ($errors !== []) {
             $error['fields'] = $errors;
+        }
+        if ($details !== []) {
+            $error['details'] = $details;
         }
         $body = ['error' => $error];
         if (!$this->settings->isProd() && $status === 500) {

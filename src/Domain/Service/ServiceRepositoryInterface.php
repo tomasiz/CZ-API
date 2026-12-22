@@ -21,6 +21,9 @@ interface ServiceRepositoryInterface
      */
     public function activeFor(string $propertyId): array;
 
+    /** Un service **actif** (non supprimé) consomme-t-il ce matériel, directement ou par une de ses options ? */
+    public function activeUsingStockItem(string $stockItemId): bool;
+
     /** Position à donner à un nouveau service (après les existants). */
     public function nextPosition(): int;
 

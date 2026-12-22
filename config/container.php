@@ -34,8 +34,13 @@ use Casamiza\Domain\Knowledge\KnowledgeCategoryRepositoryInterface;
 use Casamiza\Domain\Knowledge\MediaProcessorInterface;
 use Casamiza\Domain\Knowledge\PropertyKnowledgeRepositoryInterface;
 use Casamiza\Domain\Mail\MailerInterface;
+use Casamiza\Domain\Order\OrderRepositoryInterface;
+use Casamiza\Domain\Order\SaleStockCommitments;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
+use Casamiza\Domain\Payment\CheckoutGatewayInterface;
+use Casamiza\Domain\Payment\PaymentDomainGatewayInterface;
+use Casamiza\Domain\Payment\WebhookVerifierInterface;
 use Casamiza\Domain\Property\CoverFetcherInterface;
 use Casamiza\Domain\Property\CoverStorageInterface;
 use Casamiza\Domain\Property\MediaStorageInterface;
@@ -46,6 +51,9 @@ use Casamiza\Domain\Reservation\StripeFeesGatewayInterface;
 use Casamiza\Domain\Service\ServiceRepositoryInterface;
 use Casamiza\Domain\Statement\InvoicedMonthsInterface;
 use Casamiza\Domain\Statement\StatementRepositoryInterface;
+use Casamiza\Domain\Stock\StockAdjustmentRepositoryInterface;
+use Casamiza\Domain\Stock\StockCommitmentsInterface;
+use Casamiza\Domain\Stock\StockItemRepositoryInterface;
 use Casamiza\Domain\Team\InvitationNotifierInterface;
 use Casamiza\Domain\Team\UserTokenRepositoryInterface;
 use Casamiza\Domain\Tenant\TenantRepositoryInterface;
@@ -56,7 +64,11 @@ use Casamiza\Infrastructure\Integration\GuestyClient;
 use Casamiza\Infrastructure\Integration\GuestyCoverFetcher;
 use Casamiza\Infrastructure\Integration\GuestyProvider;
 use Casamiza\Infrastructure\Integration\MailerSendProvider;
+use Casamiza\Infrastructure\Integration\StripeCheckoutClient;
 use Casamiza\Infrastructure\Integration\StripeClient;
+use Casamiza\Infrastructure\Integration\StripePaymentDomainClient;
+use Casamiza\Infrastructure\Integration\StripeProvider;
+use Casamiza\Infrastructure\Integration\StripeWebhookVerifier;
 use Casamiza\Infrastructure\Mail\MailerSendInvitationNotifier;
 use Casamiza\Infrastructure\Mail\MailerSendMailer;
 use Casamiza\Infrastructure\Mail\MailerSendPasswordResetNotifier;
@@ -76,6 +88,7 @@ use Casamiza\Infrastructure\Persistence\PdoIntegrationRepository;
 use Casamiza\Infrastructure\Persistence\PdoInvoiceRepository;
 use Casamiza\Infrastructure\Persistence\PdoKnowledgeCategoryRepository;
 use Casamiza\Infrastructure\Persistence\PdoLoginAttemptRepository;
+use Casamiza\Infrastructure\Persistence\PdoOrderRepository;
 use Casamiza\Infrastructure\Persistence\PdoOwnerRepository;
 use Casamiza\Infrastructure\Persistence\PdoOwnerStatsRepository;
 use Casamiza\Infrastructure\Persistence\PdoPropertyKnowledgeRepository;
@@ -85,6 +98,8 @@ use Casamiza\Infrastructure\Persistence\PdoRefreshTokenRepository;
 use Casamiza\Infrastructure\Persistence\PdoReservationRepository;
 use Casamiza\Infrastructure\Persistence\PdoServiceRepository;
 use Casamiza\Infrastructure\Persistence\PdoStatementRepository;
+use Casamiza\Infrastructure\Persistence\PdoStockAdjustmentRepository;
+use Casamiza\Infrastructure\Persistence\PdoStockItemRepository;
 use Casamiza\Infrastructure\Persistence\PdoTenantRepository;
 use Casamiza\Infrastructure\Persistence\PdoTransaction;
 use Casamiza\Infrastructure\Persistence\PdoUserRepository;
@@ -134,6 +149,12 @@ return [
     GuestAccessTokenRepositoryInterface::class => get(PdoGuestAccessTokenRepository::class),
     WebhookEndpointRepositoryInterface::class => get(PdoWebhookEndpointRepository::class),
     ServiceRepositoryInterface::class => get(PdoServiceRepository::class),
+    StockItemRepositoryInterface::class => get(PdoStockItemRepository::class),
+    StockAdjustmentRepositoryInterface::class => get(PdoStockAdjustmentRepository::class),
+    OrderRepositoryInterface::class => get(PdoOrderRepository::class),
+    CheckoutGatewayInterface::class => get(StripeCheckoutClient::class),
+    WebhookVerifierInterface::class => get(StripeWebhookVerifier::class),
+    StockCommitmentsInterface::class => get(SaleStockCommitments::class),
     UserRepositoryInterface::class => get(PdoUserRepository::class),
     UserTokenRepositoryInterface::class => get(PdoUserTokenRepository::class),
     InvitationNotifierInterface::class => get(MailerSendInvitationNotifier::class),
@@ -189,7 +210,9 @@ return [
     ProviderRegistry::class => static fn(ContainerInterface $c): ProviderRegistry => new ProviderRegistry([
         $c->get(GuestyProvider::class),
         $c->get(MailerSendProvider::class),
+        $c->get(StripeProvider::class),
     ]),
+    PaymentDomainGatewayInterface::class => get(StripePaymentDomainClient::class),
     MailerInterface::class => get(MailerSendMailer::class),
 
     LoggerInterface::class => static function (ContainerInterface $c): Logger {

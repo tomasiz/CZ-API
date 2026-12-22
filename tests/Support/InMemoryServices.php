@@ -6,6 +6,7 @@ namespace Casamiza\Tests\Support;
 
 use Casamiza\Domain\Service\Service;
 use Casamiza\Domain\Service\ServiceRepositoryInterface;
+use Casamiza\Domain\Service\ServiceStockLine;
 use Casamiza\Shared\TenantContext;
 use DateTimeImmutable;
 
@@ -45,6 +46,14 @@ final class InMemoryServices implements ServiceRepositoryInterface
     public function activeFor(string $propertyId): array
     {
         return array_values(array_filter($this->all(), static fn(Service $s): bool => $s->active && $s->appliesTo($propertyId)));
+    }
+
+    public function activeUsingStockItem(string $stockItemId): bool
+    {
+        return array_any(
+            $this->all(),
+            static fn(Service $s): bool => $s->active && array_any($s->stock, static fn(ServiceStockLine $l): bool => $l->stockItemId === $stockItemId),
+        );
     }
 
     public function nextPosition(): int

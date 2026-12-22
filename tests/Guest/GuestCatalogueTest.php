@@ -12,6 +12,7 @@ use Casamiza\Domain\Service\Locales;
 use Casamiza\Domain\Service\LocalizedText;
 use Casamiza\Domain\Service\Service;
 use Casamiza\Domain\Service\ServiceMoment;
+use Casamiza\Domain\Service\ServicePrice;
 use Casamiza\Tests\Auth\AuthTestCase;
 use Casamiza\Tests\Support\ResetsTenantContext;
 use Psr\Http\Message\ResponseInterface;
@@ -61,7 +62,7 @@ final class GuestCatalogueTest extends AuthTestCase
     private function addService(string $tenant, string $id, string $name, ServiceMoment $moment = ServiceMoment::During, int $deadline = 24, bool $active = true, ?array $propertyIds = null, int $position = 1): void
     {
         $this->context->set($tenant);
-        $this->services->add(new Service($id, new LocalizedText(['fr' => $name]), new LocalizedText(['fr' => 'Description de ' . $name]), 'gift', 25.0, 20.0, false, $moment, $deadline, $active, $position, $propertyIds));
+        $this->services->add(new Service($id, new LocalizedText(['fr' => $name]), new LocalizedText(['fr' => 'Description de ' . $name]), 'gift', 20.0, false, $moment, $deadline, $active, $position, $propertyIds, prices: [new ServicePrice(null, null, 1, 0.0, 25.0)]));
         $this->context->reset();
     }
 
@@ -123,13 +124,15 @@ final class GuestCatalogueTest extends AuthTestCase
         $response = $this->services($this->guestToken('tenant-a', 'res-a', self::ORIGIN_A));
         $offer = $this->offers($response)[0];
 
-        self::assertSame(['id', 'name', 'description', 'icon', 'price', 'moment', 'needsValidation', 'deadlineHours', 'orderUntil', 'available'], array_keys($offer));
+        self::assertSame(['id', 'name', 'description', 'icon', 'moment', 'pricing', 'slotKind', 'mode', 'instantUntil', 'available', 'fixedPrice', 'unitPrice', 'maxQuantity', 'options'], array_keys($offer));
         self::assertSame('Description de Départ tardif', $offer['description']);
-        self::assertEquals(25, $offer['price']);
+        self::assertEquals(25, $offer['unitPrice']);
+        self::assertEquals(0, $offer['fixedPrice']);
+        self::assertSame('per-unit', $offer['pricing']);
         self::assertSame('departure', $offer['moment']);
         // Le logement, la TVA, la position et les autres logements concernés ne sortent pas sur une page publique.
         $body = (string) $response->getBody();
-        foreach (['prop-a', 'vatRate', 'position', 'propertyIds', 'active'] as $internal) {
+        foreach (['prop-a', 'vatRate', 'position', 'propertyIds', 'active', 'noticeHours', 'needsValidation', 'stock'] as $internal) {
             self::assertStringNotContainsString($internal, $body);
         }
     }
@@ -142,7 +145,7 @@ final class GuestCatalogueTest extends AuthTestCase
         $this->addService('tenant-a', 'dur', 'Pendant', ServiceMoment::During, 0, position: 4);
 
         $offers = $this->offers($this->services($this->guestToken('tenant-a', 'res-a', self::ORIGIN_A)));
-        $until = array_column($offers, 'orderUntil', 'name');
+        $until = array_column($offers, 'instantUntil', 'name');
 
         // L'horloge est figée au 2026-10-07 09:00 UTC ; arrivée dans 3 jours, départ dans 6 jours.
         self::assertSame('2026-10-09T09:00:00+00:00', $until["À l'arrivée"], 'Arrivée − 24 h.');
@@ -152,30 +155,43 @@ final class GuestCatalogueTest extends AuthTestCase
         self::assertSame([true, true, true, true], array_column($offers, 'available'));
     }
 
-    public function testAServiceBecomesUnavailableOnceItsDeadlinePassed(): void
+    public function testAServiceBecomesARequestOnceItsNoticePassedButStaysAvailable(): void
     {
         $this->addService('tenant-a', 'late', 'Départ tardif', ServiceMoment::Departure, 24, position: 1);
         $this->addService('tenant-a', 'bef', 'Avant l\'arrivée', ServiceMoment::BeforeArrival, 96, position: 2);
         $token = $this->guestToken('tenant-a', 'res-a', self::ORIGIN_A);
 
-        // Le délai de 96 h avant l'arrivée (dans 3 jours = 72 h) est déjà dépassé ; celui du départ, non.
+        // Le préavis de 96 h avant l'arrivée (dans 3 jours = 72 h) est déjà dépassé : demande ; celui du départ, non : immédiat.
         $offers = $this->offers($this->services($token));
-        self::assertSame(['Départ tardif' => true, "Avant l'arrivée" => false], array_column($offers, 'available', 'name'));
+        self::assertSame(['Départ tardif' => 'instant', "Avant l'arrivée" => 'request'], array_column($offers, 'mode', 'name'));
+        self::assertSame([true, true], array_column($offers, 'available'), 'Pas de limite dure : on peut toujours demander.');
 
-        // 2026-10-12 09:00 : exactement la limite du départ tardif (départ J+6 moins 24 h) : encore commandable.
+        // 2026-10-12 09:00 : exactement la limite du départ tardif (départ J+6 moins 24 h) : encore immédiat.
         $this->clock->advance('+5 days');
         $token = $this->newAccessToken('tenant-a', 'res-a');
-        self::assertSame(['Départ tardif' => true, "Avant l'arrivée" => false], array_column($this->offers($this->services($token)), 'available', 'name'));
+        self::assertSame('instant', array_column($this->offers($this->services($token)), 'mode', 'name')['Départ tardif']);
 
         // Une minute plus tard, la limite est passée (le jeton d'accès de 15 minutes est encore valable).
         $this->clock->advance('+1 minute');
-        self::assertSame(['Départ tardif' => false, "Avant l'arrivée" => false], array_column($this->offers($this->services($token)), 'available', 'name'));
+        self::assertSame('request', array_column($this->offers($this->services($token)), 'mode', 'name')['Départ tardif']);
+    }
+
+    public function testAServiceNeedingValidationIsAlwaysARequest(): void
+    {
+        $this->context->set('tenant-a');
+        $this->services->add(new Service('v', new LocalizedText(['fr' => 'Sur validation']), new LocalizedText(), 'gift', 20.0, true, ServiceMoment::During, 0, true, 1, null, prices: [new ServicePrice(null, null, 1, 0.0, 10.0)]));
+        $this->context->reset();
+
+        $offer = $this->offers($this->services($this->guestToken('tenant-a', 'res-a', self::ORIGIN_A)))[0];
+
+        self::assertSame('request', $offer['mode']);
+        self::assertNull($offer['instantUntil'], 'Toujours une demande : aucune date de bascule.');
     }
 
     public function testTheLanguageComesFromAcceptLanguageWithAFrenchFallback(): void
     {
         $this->context->set('tenant-a');
-        $this->services->add(new Service('multi', new LocalizedText(['fr' => 'Panier', 'en' => 'Basket']), new LocalizedText(['en' => 'Only in English']), 'basket', 40.0, 20.0, false, ServiceMoment::Arrival, 0, true, 1, null));
+        $this->services->add(new Service('multi', new LocalizedText(['fr' => 'Panier', 'en' => 'Basket']), new LocalizedText(['en' => 'Only in English']), 'basket', 20.0, false, ServiceMoment::Arrival, 0, true, 1, null, prices: [new ServicePrice(null, null, 1, 0.0, 40.0)]));
         $this->context->reset();
         $token = $this->guestToken('tenant-a', 'res-a', self::ORIGIN_A);
 

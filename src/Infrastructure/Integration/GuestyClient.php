@@ -51,7 +51,7 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
     private const IDS_PER_REQUEST = 50;
 
     /** Sous-champs de `money` listés un à un : demander `money` en entier renvoie des centaines de lignes de détail. */
-    private const RESERVATION_FIELDS = '_id listingId source status checkIn checkOut guest.fullName integration nightsCount guestsCount'
+    private const RESERVATION_FIELDS = '_id listingId source status checkIn checkOut guest.fullName guest.email integration nightsCount guestsCount'
         . ' money.hostPayout money.hostServiceFee money.totalPaymentFees money.totalTaxes money.fareCleaning money.totalFees'
         . ' money.transientOccupancyTax money.fareAccommodationAdjusted money.payments atTimeOfConfirmation.taxes';
 
@@ -308,10 +308,18 @@ final readonly class GuestyClient implements GuestyDirectoryInterface, GuestyRes
                 confirmationTaxes: self::map(self::map($row['atTimeOfConfirmation'] ?? null)['taxes'] ?? null),
                 // Une réponse sans statut n'est pas une annulation : on ne l'archive pas à tort.
                 confirmed: !isset($row['status']) || $row['status'] === 'confirmed',
+                guestEmail: self::email(self::map($row['guest'] ?? null)['email'] ?? null),
             );
         }
 
         return $reservations;
+    }
+
+    private static function email(mixed $value): string
+    {
+        $email = self::string($value);
+
+        return strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : '';
     }
 
     /**

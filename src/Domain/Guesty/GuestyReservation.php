@@ -39,5 +39,7 @@ final readonly class GuestyReservation
         public array $confirmationTaxes,
         /** Faux pour une réservation annulée (lue par identifiant seulement : la synchro ne lit que les confirmées). */
         public bool $confirmed = true,
+        /** Vide si Guesty n'a pas d'adresse valide. Peut être une adresse relais de la plateforme. */
+        public string $guestEmail = '',
     ) {}
 }

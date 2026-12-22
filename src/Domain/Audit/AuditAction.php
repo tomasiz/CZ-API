@@ -50,6 +50,11 @@ enum AuditAction: string
     case PropertyMediaRemoved = 'property_media_removed';
     case WebhookActivated = 'webhook_activated';
     case WebhookDeactivated = 'webhook_deactivated';
+    case PaymentDomainRegistered = 'payment_domain_registered';
+    case StockItemCreated = 'stock_item_created';
+    case StockItemUpdated = 'stock_item_updated';
+    case StockItemDeleted = 'stock_item_deleted';
+    case StockAdjusted = 'stock_adjusted';
 
     // Factures
     case InvoiceCreated = 'invoice_created';
@@ -68,7 +73,8 @@ enum AuditAction: string
             self::IntegrationRemoved, self::CompanySettingsUpdated, self::PropertyOwnerChanged,
             self::PropertyDisplayNameChanged, self::BeyondFeesImported, self::GuestyCostsImported, self::GuestyCostInvoiceDeleted, self::ServiceCreated, self::ServiceUpdated, self::ServiceDeleted, self::ArrivalStepsImported, self::KnowledgeCategoryCreated, self::KnowledgeCategoryUpdated,
             self::ArrivalStepAdded, self::ArrivalStepReplaced, self::ArrivalStepRemoved, self::ArrivalStepsReordered,
-            self::KnowledgeMediaImported, self::KnowledgeCategoryDeleted, self::PropertyKnowledgeTextUpdated, self::PropertyMediaAdded, self::PropertyMediaRemoved, self::WebhookActivated, self::WebhookDeactivated => AuditFamily::Settings,
+            self::KnowledgeMediaImported, self::KnowledgeCategoryDeleted, self::PropertyKnowledgeTextUpdated, self::PropertyMediaAdded, self::PropertyMediaRemoved, self::WebhookActivated, self::WebhookDeactivated, self::PaymentDomainRegistered,
+            self::StockItemCreated, self::StockItemUpdated, self::StockItemDeleted, self::StockAdjusted => AuditFamily::Settings,
             self::InvoiceCreated, self::InvoicePaymentUpdated, self::InvoiceEmailed,
             self::InvoicesImported => AuditFamily::Invoices,
         };

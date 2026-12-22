@@ -37,6 +37,24 @@ final class PdoReservationRepository extends BaseRepository implements Reservati
         return array_map(fn(array $row): Reservation => $this->hydrate($row, $flags[(string) $row['id']] ?? []), $rows);
     }
 
+    public function touchingWindow(string $propertyId, DateTimeImmutable $from, DateTimeImmutable $to): array
+    {
+        $rows = $this->select(
+            // Pas de paramètre réutilisé : PDO sans émulation refuse un même nom deux fois.
+            where: 'archived_at IS NULL AND property_id = :property AND ((check_in >= :in_from AND check_in < :in_to) OR (check_out >= :out_from AND check_out < :out_to))',
+            params: [
+                'property' => $propertyId,
+                'in_from' => DbDate::toDb($from),
+                'in_to' => DbDate::toDb($to),
+                'out_from' => DbDate::toDb($from),
+                'out_to' => DbDate::toDb($to),
+            ],
+            suffix: 'ORDER BY check_in, id',
+        );
+
+        return array_map(fn(array $row): Reservation => $this->hydrate($row, []), $rows);
+    }
+
     public function allCheckingOutSince(DateTimeImmutable $from, ?DateTimeImmutable $before = null): array
     {
         $params = ['from' => DbDate::toDb($from)];
@@ -275,6 +293,7 @@ final class PdoReservationRepository extends BaseRepository implements Reservati
             'integration_keys' => json_encode($r->integrationKeys, JSON_THROW_ON_ERROR),
             'platform_ref' => $r->platformRef,
             'guest' => $r->guest,
+            'guest_email' => $r->guestEmail,
             'check_in' => DbDate::toDb($r->checkIn),
             'check_out' => DbDate::toDb($r->checkOut),
             'nights' => $r->nights,
@@ -406,6 +425,7 @@ final class PdoReservationRepository extends BaseRepository implements Reservati
             flags: $flags,
             stripeFee: $row['stripe_fee'] === null ? null : (float) $row['stripe_fee'],
             stripeError: $row['stripe_error'] === null ? null : (string) $row['stripe_error'],
+            guestEmail: (string) $row['guest_email'],
         );
     }
 

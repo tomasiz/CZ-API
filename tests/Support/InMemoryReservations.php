@@ -99,6 +99,15 @@ final class InMemoryReservations implements ReservationRepositoryInterface
         return $this->sorted(fn(Reservation $r): bool => !$r->isArchived() && $r->checkOut >= $from && $r->checkOut < $to);
     }
 
+    public function touchingWindow(string $propertyId, DateTimeImmutable $from, DateTimeImmutable $to): array
+    {
+        $found = $this->sorted(static fn(Reservation $r): bool => !$r->isArchived() && $r->propertyId === $propertyId
+            && (($r->checkIn >= $from && $r->checkIn < $to) || ($r->checkOut >= $from && $r->checkOut < $to)));
+        usort($found, static fn(Reservation $a, Reservation $b): int => $a->checkIn <=> $b->checkIn);
+
+        return $found;
+    }
+
     public function allCheckingOutSince(DateTimeImmutable $from, ?DateTimeImmutable $before = null): array
     {
         return $this->sorted(static fn(Reservation $r): bool => $r->checkOut >= $from && ($before === null || $r->checkOut < $before));

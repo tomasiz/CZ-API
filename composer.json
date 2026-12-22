@@ -13,6 +13,7 @@
         "setasign/tfpdf": "^1.34",
         "slim/psr7": "^1.8",
         "slim/slim": "^4.15",
+        "stripe/stripe-php": "^24.0",
         "symfony/console": "^8.0",
         "vlucas/phpdotenv": "^5.7"
     },
@@ -39,6 +40,7 @@
         "console": "bin/php bin/console",
         "sync:guesty": "bin/php bin/console sync:guesty",
         "sync:reservations": "bin/php bin/console sync:reservations",
+        "sync:payments": "bin/php bin/console sync:payments",
         "seed": "bin/php vendor/bin/phinx seed:run"
     },
     "require-dev": {

@@ -42,6 +42,55 @@ final class Input
         return array_key_exists($field, $this->data);
     }
 
+    /** Le champ est-il présent avec une valeur (ni absent, ni null, ni chaîne vide) ? */
+    public function hasValue(string $field): bool
+    {
+        $value = $this->data[$field] ?? null;
+
+        return $value !== null && $value !== '';
+    }
+
+    /**
+     * Liste d'objets JSON (`options`, `prices`…) : un `Input` par élément, null si le champ est absent ou null. Les erreurs
+     * d'un élément se reportent avec `absorb("champ.$index", $element)` ; un élément qui n'est pas un objet est une erreur.
+     *
+     * @return array<int, self>|null clés = positions dans la liste d'origine
+     */
+    public function objects(string $field, int $maxItems): ?array
+    {
+        $value = $this->data[$field] ?? null;
+        if ($value === null) {
+            return null;
+        }
+        if (!is_array($value) || !array_is_list($value)) {
+            return $this->invalid($field, 'invalid_type');
+        }
+        if (count($value) > $maxItems) {
+            return $this->invalid($field, 'too_many');
+        }
+        $items = [];
+        foreach ($value as $index => $item) {
+            if (!is_array($item) || ($item !== [] && array_is_list($item))) {
+                $this->errors[$field . '.' . $index][] = 'invalid_type';
+
+                continue;
+            }
+            $items[$index] = new self($item);
+        }
+
+        return $items;
+    }
+
+    /** Reprend les erreurs d'un élément lu avec `objects()` sous le chemin `$path` (`options.0`). */
+    public function absorb(string $path, self $child): void
+    {
+        foreach ($child->errors as $field => $codes) {
+            foreach ($codes as $code) {
+                $this->errors[$path . '.' . $field][] = $code;
+            }
+        }
+    }
+
     /** Texte facultatif qui peut être vidé : `''` si absent, vide ou null. */
     public function text(string $field, int $max = 255): string
     {

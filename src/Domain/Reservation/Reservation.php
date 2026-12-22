@@ -66,6 +66,7 @@ final readonly class Reservation
         public array $flags = [],
         public ?float $stripeFee = null,
         public ?string $stripeError = null,
+        public string $guestEmail = '',
     ) {}
 
     /**
@@ -107,6 +108,7 @@ final readonly class Reservation
             netPayout: 0.0,
             conciergeFee: 0.0,
             netOwnerRevenue: 0.0,
+            guestEmail: $guesty->guestEmail,
         );
     }
 

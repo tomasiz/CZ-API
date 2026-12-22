@@ -29,6 +29,12 @@ final readonly class IntegrationService
         private AuditLogInterface $audit,
     ) {}
 
+    /** Le secret facultatif ou non `$key` est-il enregistré ? Ne renvoie jamais sa valeur. */
+    public function hasSecret(string $name, string $key): bool
+    {
+        return ($this->values($name)[$key] ?? '') !== '';
+    }
+
     /** @return list<IntegrationEntry> tous les services pris en charge, configurés ou non (aucun appel au tiers) */
     public function list(): array
     {
@@ -67,7 +73,11 @@ final readonly class IntegrationService
                     $value = $previousSecrets[$field->key] ?? '';
                 }
                 if ($value === '') {
-                    $errors[$field->key] = ['required'];
+                    if ($field->required) {
+                        $errors[$field->key] = ['required'];
+                    }
+                } elseif ($field->pattern !== null && preg_match($field->pattern, $value) !== 1) {
+                    $errors[$field->key] = ['invalid_format'];
                 } elseif ($field->secret) {
                     $secrets[$field->key] = $value;
                 } else {

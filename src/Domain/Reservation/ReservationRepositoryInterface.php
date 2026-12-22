@@ -17,6 +17,14 @@ interface ReservationRepositoryInterface
     public function checkingOutBetween(DateTimeImmutable $from, DateTimeImmutable $to): array;
 
     /**
+     * Réservations **non archivées** d'un logement dont le check-in **ou** le check-out tombe dans `[$from, $to[` (séjours
+     * propriétaire compris), triées par check-in.
+     *
+     * @return list<Reservation>
+     */
+    public function touchingWindow(string $propertyId, DateTimeImmutable $from, DateTimeImmutable $to): array;
+
+    /**
      * Toutes les réservations dont le check-out est postérieur ou égal à `$from` (et antérieur à `$before` s'il est donné),
      * archivées comprises (pour la synchronisation).
      *

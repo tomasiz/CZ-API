@@ -27,6 +27,7 @@ use Casamiza\Domain\Invoice\InvoiceRepositoryInterface;
 use Casamiza\Domain\Knowledge\KnowledgeCategoryRepositoryInterface;
 use Casamiza\Domain\Knowledge\MediaProcessorInterface;
 use Casamiza\Domain\Knowledge\PropertyKnowledgeRepositoryInterface;
+use Casamiza\Domain\Order\OrderRepositoryInterface;
 use Casamiza\Domain\Owner\OwnerRepositoryInterface;
 use Casamiza\Domain\OwnerStats\OwnerStatsRepositoryInterface;
 use Casamiza\Domain\Property\CoverFetcherInterface;
@@ -38,6 +39,9 @@ use Casamiza\Domain\Reservation\ReservationRepositoryInterface;
 use Casamiza\Domain\Service\ServiceRepositoryInterface;
 use Casamiza\Domain\Statement\InvoicedMonthsInterface;
 use Casamiza\Domain\Statement\StatementRepositoryInterface;
+use Casamiza\Domain\Stock\StockAdjustmentRepositoryInterface;
+use Casamiza\Domain\Stock\StockCommitmentsInterface;
+use Casamiza\Domain\Stock\StockItemRepositoryInterface;
 use Casamiza\Domain\Team\InvitationNotifierInterface;
 use Casamiza\Domain\Team\UserTokenRepositoryInterface;
 use Casamiza\Domain\Tenant\Tenant;
@@ -80,6 +84,7 @@ use Casamiza\Tests\Support\InMemoryKnowledgeCategories;
 use Casamiza\Tests\Support\InMemoryLoginAttempts;
 use Casamiza\Tests\Support\InMemoryLogoStorage;
 use Casamiza\Tests\Support\InMemoryMediaStorage;
+use Casamiza\Tests\Support\InMemoryOrders;
 use Casamiza\Tests\Support\InMemoryOwners;
 use Casamiza\Tests\Support\InMemoryOwnerStats;
 use Casamiza\Tests\Support\InMemoryPasswordResetNotifier;
@@ -90,12 +95,16 @@ use Casamiza\Tests\Support\InMemoryRefreshTokens;
 use Casamiza\Tests\Support\InMemoryReservations;
 use Casamiza\Tests\Support\InMemoryServices;
 use Casamiza\Tests\Support\InMemoryStatements;
+use Casamiza\Tests\Support\InMemoryStockAdjustments;
+use Casamiza\Tests\Support\InMemoryStockCommitments;
+use Casamiza\Tests\Support\InMemoryStockItems;
 use Casamiza\Tests\Support\InMemoryTenants;
 use Casamiza\Tests\Support\InMemoryUsers;
 use Casamiza\Tests\Support\InMemoryUserTokens;
 use Casamiza\Tests\Support\InMemoryWebhookEndpoints;
 use Casamiza\Tests\Support\InvoicedMonths;
 use Casamiza\Tests\Support\RecordingPause;
+use Casamiza\Tests\Support\StripeOverGuzzle;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Handler\MockHandler;
@@ -105,6 +114,7 @@ use PDO;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
+use Stripe\ApiRequestor;
 
 /** Application câblée sur des dépôts en mémoire, avec deux tenants et une horloge figée. */
 abstract class AuthTestCase extends AppTestCase
@@ -150,6 +160,10 @@ abstract class AuthTestCase extends AppTestCase
     protected InMemoryWebhookEndpoints $webhookEndpoints;
     protected RecordingPause $pause;
     protected InMemoryServices $services;
+    protected InMemoryStockItems $stockItems;
+    protected InMemoryStockAdjustments $stockAdjustments;
+    protected InMemoryStockCommitments $stockCommitments;
+    protected InMemoryOrders $orders;
     protected FakeDocumentRenderer $renderer;
     protected TenantContext $context;
 
@@ -170,6 +184,18 @@ abstract class AuthTestCase extends AppTestCase
 
     /** @var App<\Psr\Container\ContainerInterface|null> */
     protected App $app;
+
+    /** @return array<string, mixed> réglages qu'un test remplace (voir `AppTestCase::settings()`) */
+    protected function settingsOverrides(): array
+    {
+        return [];
+    }
+
+    /** @return array<string, mixed> définitions du conteneur qu'un test remplace */
+    protected function containerOverrides(): array
+    {
+        return [];
+    }
 
     protected function setUp(): void
     {
@@ -214,12 +240,18 @@ abstract class AuthTestCase extends AppTestCase
         $this->webhookEndpoints = new InMemoryWebhookEndpoints();
         $this->pause = new RecordingPause();
         $this->services = new InMemoryServices($context);
+        $this->stockItems = new InMemoryStockItems($context);
+        $this->stockAdjustments = new InMemoryStockAdjustments($context);
+        $this->stockCommitments = new InMemoryStockCommitments($context);
+        $this->orders = new InMemoryOrders($context, $this->reservations, $this->properties);
         $this->renderer = new FakeDocumentRenderer();
         $this->thirdParty = new MockHandler();
         $calls = new \ArrayObject();
         $this->thirdPartyCalls = $calls;
         $stack = HandlerStack::create($this->thirdParty);
         $stack->push(Middleware::history($calls));
+        // La bibliothèque Stripe a son propre client HTTP, global : on le remplace par le même faux serveur.
+        ApiRequestor::setHttpClient(new StripeOverGuzzle(new Client(['handler' => $stack])));
 
         $this->tenants->add(new Tenant('tenant-a', 'Conciergerie A', 'alpha'));
         $this->tenants->add(new Tenant('tenant-b', 'Conciergerie B', 'beta'));
@@ -230,8 +262,8 @@ abstract class AuthTestCase extends AppTestCase
         $this->users->add(new User('user-b', 'tenant-b', 'Bob', 'Autre', 'bob@b.test', $hash, Role::Admin));
         $this->users->add(new User('user-admin2', 'tenant-a', 'Zoé', 'Admin', 'zoe@a.test', $hash, Role::Admin));
 
-        $settings = $this->settings();
-        $this->app = Kernel::createApp($settings, [
+        $settings = $this->settings(overrides: $this->settingsOverrides());
+        $definitions = [
             Database::class => new Database($settings, new PDO('sqlite::memory:')),
             ClockInterface::class => $this->clock,
             TenantContext::class => $context,
@@ -276,10 +308,15 @@ abstract class AuthTestCase extends AppTestCase
             WebhookEndpointRepositoryInterface::class => $this->webhookEndpoints,
             Pause::class => $this->pause,
             ServiceRepositoryInterface::class => $this->services,
+            StockItemRepositoryInterface::class => $this->stockItems,
+            StockAdjustmentRepositoryInterface::class => $this->stockAdjustments,
+            StockCommitmentsInterface::class => $this->stockCommitments,
+            OrderRepositoryInterface::class => $this->orders,
             DocumentRendererInterface::class => $this->renderer,
             ClientInterface::class => new Client(['handler' => $stack]),
             Transaction::class => new ImmediateTransaction(),
-        ], compileContainer: false);
+        ];
+        $this->app = Kernel::createApp($settings, $this->containerOverrides() + $definitions, compileContainer: false);
     }
 
     /** @return array<string, string> */
