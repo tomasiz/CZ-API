@@ -62,6 +62,10 @@ enum AuditAction: string
     case InvoiceEmailed = 'invoice_emailed';
     case InvoicesImported = 'invoices_imported';
 
+    // Ventes additionnelles
+    case SaleCancelled = 'sale_cancelled';
+    case SaleRefunded = 'sale_refunded';
+
     public function family(): AuditFamily
     {
         return match ($this) {
@@ -77,6 +81,7 @@ enum AuditAction: string
             self::StockItemCreated, self::StockItemUpdated, self::StockItemDeleted, self::StockAdjusted => AuditFamily::Settings,
             self::InvoiceCreated, self::InvoicePaymentUpdated, self::InvoiceEmailed,
             self::InvoicesImported => AuditFamily::Invoices,
+            self::SaleCancelled, self::SaleRefunded => AuditFamily::Sales,
         };
     }
 }

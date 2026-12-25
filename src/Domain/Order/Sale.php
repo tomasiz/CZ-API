@@ -33,9 +33,15 @@ final readonly class Sale
         /** Arrivée ou départ du séjour, selon le moment du service. */
         public DateTimeImmutable $executionAt,
         public array $stock = [],
+        public SaleFollowUp $followUp = new SaleFollowUp(),
     ) {}
 
     public function withStatus(SaleStatus $status): self
+    {
+        return $this->with($status, $this->followUp);
+    }
+
+    public function with(SaleStatus $status, SaleFollowUp $followUp): self
     {
         return new self(
             $this->id,
@@ -55,6 +61,7 @@ final readonly class Sale
             $this->moment,
             $this->executionAt,
             $this->stock,
+            $followUp,
         );
     }
 }

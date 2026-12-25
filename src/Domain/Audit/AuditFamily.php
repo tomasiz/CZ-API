@@ -11,4 +11,5 @@ enum AuditFamily: string
     case Team = 'team';
     case Settings = 'settings';
     case Invoices = 'invoices';
+    case Sales = 'sales';
 }

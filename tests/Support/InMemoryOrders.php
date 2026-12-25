@@ -51,6 +51,38 @@ final class InMemoryOrders implements OrderRepositoryInterface
         return array_reverse(array_values(array_filter($this->all(), static fn(Order $o): bool => $o->reservationId === $reservationId)));
     }
 
+    public function sold(): array
+    {
+        return array_reverse(array_values(array_filter(
+            $this->all(),
+            static fn(Order $o): bool => $o->paidAt !== null || $o->origin === OrderOrigin::Manual,
+        )));
+    }
+
+    public function findBySaleId(string $saleId): ?Order
+    {
+        return array_find($this->all(), static fn(Order $o): bool => array_any($o->sales, static fn(Sale $s): bool => $s->id === $saleId));
+    }
+
+    public function findByRefundId(string $refundId): ?Order
+    {
+        return array_find(
+            $this->all(),
+            static fn(Order $o): bool => array_any($o->sales, static fn(Sale $s): bool => $s->followUp->refundId === $refundId),
+        );
+    }
+
+    public function lockSale(string $saleId): void {}
+
+    public function updateSale(Sale $sale): void
+    {
+        $order = $this->findBySaleId($sale->id);
+        if ($order !== null) {
+            $sales = array_map(static fn(Sale $s): Sale => $s->id === $sale->id ? $sale : $s, $order->sales);
+            $this->replace($order, $order->paymentStatus, $order->checkoutSessionId, $sales);
+        }
+    }
+
     public function awaitingWithSession(DateTimeImmutable $expiredBefore): array
     {
         return array_values(array_filter(

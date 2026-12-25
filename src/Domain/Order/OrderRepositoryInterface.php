@@ -16,6 +16,19 @@ interface OrderRepositoryInterface
     /** @return list<Order> toutes les commandes d'un séjour, la plus récente d'abord */
     public function forReservation(string $reservationId): array;
 
+    /** @return list<Order> commandes conclues (payées un jour, ou saisies par la conciergerie), la plus récente d'abord */
+    public function sold(): array;
+
+    public function findBySaleId(string $saleId): ?Order;
+
+    public function findByRefundId(string $refundId): ?Order;
+
+    /** Sérialise les changements d'une vente jusqu'à la fin de la transaction. */
+    public function lockSale(string $saleId): void;
+
+    /** Écrit le statut et le suivi ; le reste d'une vente est figé. */
+    public function updateSale(Sale $sale): void;
+
     /** @return list<Order> commandes en attente qui ont une session de paiement, échéance antérieure à `$expiredBefore` */
     public function awaitingWithSession(DateTimeImmutable $expiredBefore): array;
 

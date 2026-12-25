@@ -10,7 +10,9 @@ use Casamiza\Domain\Order\OrderOrigin;
 use Casamiza\Domain\Order\OrderRepositoryInterface;
 use Casamiza\Domain\Order\PaymentMethod;
 use Casamiza\Domain\Order\PaymentStatus;
+use Casamiza\Domain\Order\RefundStatus;
 use Casamiza\Domain\Order\Sale;
+use Casamiza\Domain\Order\SaleFollowUp;
 use Casamiza\Domain\Order\SaleStatus;
 use Casamiza\Domain\Service\LocalizedText;
 use Casamiza\Domain\Service\ServiceMoment;
@@ -91,6 +93,62 @@ final class PdoOrderRepository extends BaseRepository implements OrderRepository
     public function forReservation(string $reservationId): array
     {
         return array_map($this->hydrate(...), $this->select('*', 'reservation_id = :reservation', ['reservation' => $reservationId], 'ORDER BY created_at DESC, id DESC'));
+    }
+
+    public function sold(): array
+    {
+        return array_map($this->hydrate(...), $this->select(
+            '*',
+            "(paid_at IS NOT NULL OR origin = 'manual')",
+            [],
+            'ORDER BY created_at DESC, id DESC',
+        ));
+    }
+
+    public function findBySaleId(string $saleId): ?Order
+    {
+        return $this->findByQuery('SELECT order_id FROM sales WHERE tenant_id = :tenant AND id = :value', $saleId);
+    }
+
+    public function findByRefundId(string $refundId): ?Order
+    {
+        return $this->findByQuery('SELECT order_id FROM sales WHERE tenant_id = :tenant AND refund_id = :value LIMIT 1', $refundId);
+    }
+
+    public function lockSale(string $saleId): void
+    {
+        $statement = $this->pdo()->prepare('SELECT id FROM sales WHERE tenant_id = :tenant AND id = :id FOR UPDATE');
+        $statement->execute(['tenant' => $this->tenant->id(), 'id' => $saleId]);
+    }
+
+    public function updateSale(Sale $sale): void
+    {
+        $followUp = $sale->followUp;
+        $this->pdo()->prepare(
+            'UPDATE sales SET status = :status, assignee_user_id = :assignee, note = :note, returned_at = :returned_at,
+                cancelled_at = :cancelled_at, refund_id = :refund_id, refund_status = :refund_status, refunded_amount = :refunded
+             WHERE tenant_id = :tenant AND id = :id',
+        )->execute([
+            'status' => $sale->status->value,
+            'assignee' => $followUp->assigneeId,
+            'note' => $followUp->note,
+            'returned_at' => $followUp->returnedAt === null ? null : DbDate::toDb($followUp->returnedAt),
+            'cancelled_at' => $followUp->cancelledAt === null ? null : DbDate::toDb($followUp->cancelledAt),
+            'refund_id' => $followUp->refundId,
+            'refund_status' => $followUp->refundStatus?->value,
+            'refunded' => $followUp->refundedAmount,
+            'tenant' => $this->tenant->id(),
+            'id' => $sale->id,
+        ]);
+    }
+
+    private function findByQuery(string $sql, string $value): ?Order
+    {
+        $statement = $this->pdo()->prepare($sql);
+        $statement->execute(['tenant' => $this->tenant->id(), 'value' => $value]);
+        $orderId = $statement->fetchColumn();
+
+        return is_string($orderId) ? $this->find($orderId) : null;
     }
 
     public function awaitingWithSession(DateTimeImmutable $expiredBefore): array
@@ -239,6 +297,15 @@ final class PdoOrderRepository extends BaseRepository implements OrderRepository
                 ServiceMoment::from((string) $row['moment']),
                 DbDate::fromDb($row['execution_at']),
                 $stock,
+                new SaleFollowUp(
+                    $row['assignee_user_id'] === null ? null : (string) $row['assignee_user_id'],
+                    (string) $row['note'],
+                    DbDate::fromDbOrNull($row['returned_at']),
+                    DbDate::fromDbOrNull($row['cancelled_at']),
+                    $row['refund_id'] === null ? null : (string) $row['refund_id'],
+                    $row['refund_status'] === null ? null : RefundStatus::from((string) $row['refund_status']),
+                    (float) $row['refunded_amount'],
+                ),
             );
         }
 

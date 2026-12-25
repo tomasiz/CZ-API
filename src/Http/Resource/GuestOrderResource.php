@@ -34,6 +34,8 @@ final class GuestOrderResource
                 'quantity' => $sale->quantity,
                 'total' => $sale->total,
                 'status' => $sale->status->value,
+                'refundStatus' => $sale->followUp->refundStatus?->value,
+                'refundedAmount' => $sale->followUp->refundedAmount,
                 'moment' => $sale->moment->value,
                 'executionAt' => $sale->executionAt->format(DateTimeInterface::ATOM),
             ], $order->sales),

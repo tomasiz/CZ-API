@@ -21,7 +21,10 @@ final readonly class StripeWebhookReceiver
 {
     private const SESSION_EVENTS = ['checkout.session.completed', 'checkout.session.expired'];
 
+    private const REFUND_EVENTS = ['refund.created', 'refund.updated', 'refund.failed'];
+
     public function __construct(
+        private RefundReconciler $refunds,
         private TenantRepositoryInterface $tenants,
         private TenantContext $context,
         private IntegrationService $integrations,
@@ -54,8 +57,9 @@ final readonly class StripeWebhookReceiver
         }
 
         $outcome = PaymentOutcome::Ignored;
-        // Les remboursements (lot 5e) sont acquittés sans effet.
-        if (in_array($event->type, self::SESSION_EVENTS, true) && $event->reference !== null) {
+        if (in_array($event->type, self::REFUND_EVENTS, true)) {
+            $outcome = $this->refunds->reconcile($event->objectId, $values['secretKey'] ?? '');
+        } elseif (in_array($event->type, self::SESSION_EVENTS, true) && $event->reference !== null) {
             $order = $this->orders->find($event->reference);
             if ($order !== null && $order->checkoutSessionId === $event->objectId) {
                 $outcome = $this->payments->reconcile($order, $values['secretKey'] ?? '');

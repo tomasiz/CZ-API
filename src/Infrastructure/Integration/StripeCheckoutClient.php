@@ -8,7 +8,9 @@ use Casamiza\Domain\Payment\CheckoutGatewayInterface;
 use Casamiza\Domain\Payment\CheckoutRequest;
 use Casamiza\Domain\Payment\CheckoutSession;
 use Casamiza\Domain\Payment\CheckoutState;
+use Casamiza\Domain\Payment\RefundState;
 use Casamiza\Shared\Exception\ServiceUnavailableException;
+use Casamiza\Shared\Exception\UnprocessableException;
 use Psr\Log\LoggerInterface;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\ExceptionInterface;
@@ -99,6 +101,44 @@ final readonly class StripeCheckoutClient implements CheckoutGatewayInterface
             'expired' => true,
             default => throw new ServiceUnavailableException('payment_unavailable'),
         };
+    }
+
+    public function refund(string $secretKey, string $paymentIntentId, int $amountCents, string $saleId): RefundState
+    {
+        try {
+            $refund = StripeApi::client($secretKey)->refunds->create([
+                'payment_intent' => $paymentIntentId,
+                'amount' => $amountCents,
+                'metadata' => ['sale_id' => $saleId],
+            ], ['idempotency_key' => 'refund-' . $saleId]);
+        } catch (InvalidRequestException $e) {
+            // Tout le paiement a déjà été rendu depuis Stripe : la vente peut être annulée.
+            if ($e->getStripeCode() === 'charge_already_refunded') {
+                return new RefundState(null, 'succeeded');
+            }
+            $this->failure($e);
+            throw new UnprocessableException('refund_refused');
+        } catch (ExceptionInterface $e) {
+            throw $this->failure($e);
+        }
+
+        return new RefundState($refund->id, (string) $refund->status);
+    }
+
+    public function refundState(string $secretKey, string $refundId): ?RefundState
+    {
+        try {
+            $refund = StripeApi::client($secretKey)->refunds->retrieve($refundId);
+        } catch (InvalidRequestException $e) {
+            if ($e->getHttpStatus() === 404) {
+                return null;
+            }
+            throw $this->failure($e);
+        } catch (ExceptionInterface $e) {
+            throw $this->failure($e);
+        }
+
+        return new RefundState($refund->id, (string) $refund->status);
     }
 
     private function failure(ExceptionInterface $e): ServiceUnavailableException

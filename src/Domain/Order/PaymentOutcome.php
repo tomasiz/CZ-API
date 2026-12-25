@@ -11,5 +11,6 @@ enum PaymentOutcome: string
     case AlreadyPaid = 'already_paid';
     case Expired = 'expired';
     case Pending = 'pending';
+    case RefundUpdated = 'refund_updated';
     case Ignored = 'ignored';
 }

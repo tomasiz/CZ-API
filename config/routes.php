@@ -34,6 +34,7 @@ use Casamiza\Http\Controller\PropertyArrivalStepController;
 use Casamiza\Http\Controller\PropertyController;
 use Casamiza\Http\Controller\PropertyKnowledgeController;
 use Casamiza\Http\Controller\ReservationController;
+use Casamiza\Http\Controller\SaleController;
 use Casamiza\Http\Controller\SearchController;
 use Casamiza\Http\Controller\ServiceController;
 use Casamiza\Http\Controller\StatementController;
@@ -105,6 +106,12 @@ return static function (App $app): void {
                 $services->patch('/{id}', [ServiceController::class, 'update']);
                 $services->delete('/{id}', [ServiceController::class, 'remove']);
             })->add(new RoleMiddleware(Role::Admin));
+
+            // Ventes : liste et suivi pour tous les membres ; annulation (avec remboursement) pour les administrateurs.
+            $api->get('/sales', [SaleController::class, 'index']);
+            $api->patch('/sales/{id}', [SaleController::class, 'update']);
+            $api->post('/sales/{id}/cancel', [SaleController::class, 'cancel'])->add(new RoleMiddleware(Role::Admin));
+            $api->post('/sales/{id}/refund', [SaleController::class, 'refund'])->add(new RoleMiddleware(Role::Admin));
 
             // Matériel prêté aux voyageurs : lecture et ajustements (casse, perte) pour tous les membres ; création, modification
             // et suppression pour les administrateurs (décidé le 19/12/2026).

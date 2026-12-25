@@ -8,7 +8,9 @@ use Casamiza\Domain\Order\Order;
 use Casamiza\Domain\Order\OrderOrigin;
 use Casamiza\Domain\Order\PaymentMethod;
 use Casamiza\Domain\Order\PaymentStatus;
+use Casamiza\Domain\Order\RefundStatus;
 use Casamiza\Domain\Order\Sale;
+use Casamiza\Domain\Order\SaleFollowUp;
 use Casamiza\Domain\Order\SaleStatus;
 use Casamiza\Domain\Service\LocalizedText;
 use Casamiza\Domain\Service\ServiceMoment;
@@ -117,6 +119,21 @@ final class StripeWebhookTest extends AuthTestCase
             self::assertSame(['outcome' => 'ignored'], $this->json($response)['data']);
         }
         self::assertCount(4, $this->thirdPartyCalls);
+    }
+
+    public function testARefundEventCopiesTheStateReadBackFromStripe(): void
+    {
+        $this->context->set('tenant-a');
+        $sale = $this->orders->find('order-1')?->sales[0];
+        self::assertNotNull($sale);
+        $this->orders->updateSale($sale->with(SaleStatus::Cancelled, new SaleFollowUp(refundId: 're_1', refundStatus: RefundStatus::Pending, refundedAmount: 35.0)));
+        $this->context->reset();
+        $this->thirdParty->append(new Response(200, [], '{"id":"re_1","object":"refund","status":"failed"}'));
+
+        $response = $this->deliver('refund.failed', session: 're_1');
+
+        self::assertSame(['outcome' => 'refund_updated'], $this->json($response)['data']);
+        self::assertSame(RefundStatus::Failed, $this->order('order-1')->sales[0]->followUp->refundStatus);
     }
 
     private function addOrder(string $id, string $session, PaymentStatus $status): void
